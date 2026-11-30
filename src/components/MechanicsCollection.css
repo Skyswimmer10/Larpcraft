@@ -4,10 +4,16 @@
 .collection-source-toolbar{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:0 0 10px;border-bottom:1px solid var(--line);flex-shrink:0}
 .collection-source-toolbar>label{display:flex;flex-direction:column;gap:4px;min-width:170px;font-size:11px;color:var(--muted)}
 .collection-source-toolbar>.collection-column-control{min-width:112px;margin-left:auto}
+.collection-source-buttons{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.collection-source-buttons>.btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.collection-source-buttons .btn[aria-pressed=true]{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 20%,transparent)}
+.collection-save-notice{font-size:12px;color:var(--ok);flex-shrink:0}.collection-contents>a{display:block;margin:8px 0;color:var(--info)}
 .collection-source-toolbar>span{font-size:11px;padding-bottom:8px}
 .collection-board-host{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}.collection-board-host[hidden]{display:none}
 .mechanics-collection .mechanism-browser-layout,.fullscreen-browser .mechanism-browser-layout{grid-template-columns:170px minmax(0,1fr) 280px;min-height:0;overflow:hidden;gap:12px;flex:1}
 .mechanics-collection .mechanism-browser-main,.fullscreen-browser .mechanism-browser-main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.mechanics-collection .mechanism-browser-filters,.fullscreen-browser .mechanism-browser-filters{overflow-x:hidden;min-width:0;padding:14px 8px}
+.mechanics-collection .mechanism-browser-filters label,.fullscreen-browser .mechanism-browser-filters label{grid-template-columns:16px minmax(0,1fr) 14px;gap:5px;min-width:0;padding:8px 6px}
+.mechanics-collection .mechanism-browser-filters label>span,.fullscreen-browser .mechanism-browser-filters label>span{min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.mechanics-collection .mechanism-browser-filters em,.fullscreen-browser .mechanism-browser-filters em{text-align:right;align-self:center}
 .mechanics-collection .mechanism-browser-toolbar,.fullscreen-browser .mechanism-browser-toolbar{flex-shrink:0;gap:10px;padding:0 0 10px;flex-wrap:wrap}
 .mechanics-collection .mechanism-browser-toolbar .search,.fullscreen-browser .mechanism-browser-toolbar .search{flex:1;min-width:150px;font-size:14px;height:38px;width:auto}
 .mechanics-collection .mechanism-browser-toolbar label,.fullscreen-browser .mechanism-browser-toolbar label{flex:none}
@@ -15,8 +21,8 @@
 .mechanics-collection .mechanism-browser-grid,.fullscreen-browser .mechanism-browser-grid{display:grid;grid-template-columns:repeat(var(--collection-columns,4),minmax(0,1fr));grid-auto-rows:auto;align-content:start;gap:10px;min-width:0;min-height:0;overflow-y:auto;flex:1;padding:2px 6px 10px 2px}
 .mechanism-tile-wrap{position:relative;min-width:0;aspect-ratio:1}
 .mechanics-collection .mechanism-tile,.fullscreen-browser .mechanism-tile{width:100%;height:100%;min-width:0;min-height:0;border-radius:5px}
-.mechanics-collection .mechanism-tile-image,.fullscreen-browser .mechanism-tile-image{height:auto;min-height:0;aspect-ratio:3/2;width:100%;flex:none}
-.mechanics-collection .mechanism-tile-copy,.fullscreen-browser .mechanism-tile-copy{padding:7px 9px 2px}
+.mechanics-collection .mechanism-tile-image,.fullscreen-browser .mechanism-tile-image{height:auto;min-height:40px;aspect-ratio:auto;width:100%;flex:1 1 auto}
+.mechanics-collection .mechanism-tile-copy,.fullscreen-browser .mechanism-tile-copy{padding:7px 9px 2px;flex:0 0 55px}
 .mechanics-collection .mechanism-tile-copy b,.fullscreen-browser .mechanism-tile-copy b{font-size:12px;line-height:1.25}
 .mechanics-collection .mechanism-tile-copy small,.fullscreen-browser .mechanism-tile-copy small{font-size:11px;line-height:1.3}
 .mechanics-collection .mechanism-tile-meta i,.fullscreen-browser .mechanism-tile-meta i{font-size:10px;font-weight:500}

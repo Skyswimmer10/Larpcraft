@@ -41,8 +41,8 @@ export function ReferenceLink({ url, children = 'Open source' }) {
 
 export function ReferenceFilePreview({ file }) {
   const [preview, setPreview] = useState(false);
-  if (!file?.dataUrl?.startsWith('data:')) return <p className="hint">File unavailable.</p>;
-  const image = file.type?.startsWith('image/') && file.dataUrl.startsWith('data:image/');
+  if (!file?.dataUrl || (!file.dataUrl.startsWith('data:') && !file.dataUrl.startsWith('/api/local-assets/'))) return <p className="hint">File unavailable.</p>;
+  const image = file.type?.startsWith('image/') && (file.dataUrl.startsWith('data:image/') || file.dataUrl.startsWith('/api/local-assets/'));
   const pdf = file.type === 'application/pdf' && file.dataUrl.startsWith('data:application/pdf');
   return <div className="reference-file-preview">{image && <img src={file.dataUrl} alt={file.name || 'Reference image'} loading="lazy" />}<div><b>{file.name}</b>{Number.isFinite(file.size) && <small>{(file.size / 1024 / 1024).toFixed(2)} MB</small>}<a className="reference-link" href={file.dataUrl} download={file.name || 'reference-file'}>Download {pdf ? 'PDF' : 'file'}</a>{pdf && <button type="button" className="btn small" aria-expanded={preview} onClick={() => setPreview(value => !value)}>{preview ? 'Hide PDF' : 'Preview PDF'}</button>}</div>{pdf && preview && <object className="reference-pdf" data={file.dataUrl} type="application/pdf" aria-label={`PDF preview: ${file.name}`}><p>Use Download PDF if your browser cannot show the preview.</p></object>}</div>;
 }

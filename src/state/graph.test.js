@@ -159,7 +159,7 @@ describe('migrateProject backfills the task graph', () => {
     expect(migrated.taskNodes['TSK-1'].title).toBe('Assemble at Sector 7');
     expect(migrated.taskNodes['TSK-4'].title).toBe('Score the extraction beacon');
     expect(Object.values(migrated.taskNodes).filter((node) => node.kind === 'task')).toHaveLength(4);
-    expect(migrated.rev).toBe(11);
+    expect(migrated.rev).toBe(12);
   });
 
   it('replaces a temporary verification Action with the preserved MacroDroid physical reference', () => {

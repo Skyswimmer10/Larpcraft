@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-
-// Decode one original at a time, rather than every catalogue image together.
-let previewQueue = Promise.resolve();
+import { imagePreviewCache, preparedImageSource } from '../lib/imagePreviews.js';
 
 export default function MechanismPreviewImage({ source, maxSize = 480, style }) {
   const element = useRef(null);
   const [visible, setVisible] = useState(false);
   const [preview, setPreview] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [nativeFailure, setNativeFailure] = useState(null);
+  const prepared = preparedImageSource(source, maxSize);
 
   useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
     const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
       root: element.current.closest('.mechanism-browser-main, .mechanism-browser-editor'),
       rootMargin: '240px',
@@ -20,53 +21,18 @@ export default function MechanismPreviewImage({ source, maxSize = 480, style }) 
 
   useEffect(() => {
     let cancelled = false;
-    let url;
     setPreview(null);
     setFailed(false);
-    if (!visible || !source) return;
-    const generate = async () => {
-      if (cancelled) return;
-      let original;
-      try {
-        const blobSource = await (await fetch(source)).blob();
-        if (cancelled) return;
-        if (blobSource.type === 'image/svg+xml') {
-          original = new Image();
-          original.src = source;
-          await original.decode();
-        } else {
-          original = await createImageBitmap(blobSource);
-        }
-        if (cancelled) return;
-        const width = original.naturalWidth || original.width;
-        const height = original.naturalHeight || original.height;
-        const scale = Math.min(1, maxSize / Math.max(width, height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(width * scale));
-        canvas.height = Math.max(1, Math.round(height * scale));
-        canvas.getContext('2d').drawImage(original, 0, 0, canvas.width, canvas.height);
-        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.9));
-        canvas.width = canvas.height = 0;
-        if (cancelled) return;
-        if (!blob) throw new Error('Preview encoding failed');
-        url = URL.createObjectURL(blob);
-        setPreview({ source, url });
-      } catch {
-        if (!cancelled) setFailed(true);
-      } finally {
-        if (original instanceof ImageBitmap) original.close();
-        else if (original) original.src = '';
-      }
-    };
-    previewQueue = previewQueue.then(generate, generate);
-    return () => {
-      cancelled = true;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [source, maxSize, visible]);
+    if (!visible || !source || prepared) return;
+    const lease = imagePreviewCache.acquire(source, maxSize);
+    lease.ready.then(url => { if (!cancelled && url) setPreview({ source, url }); }, () => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; lease.release(); };
+  }, [source, maxSize, visible, prepared]);
 
   return <span ref={element} className="mechanism-preview-image">
-    {visible && preview?.source === source
+    {visible && prepared
+      ? <img src={nativeFailure === prepared ? source : prepared} alt="" draggable={false} decoding="async" loading="lazy" style={style} onError={() => setNativeFailure(prepared)} />
+      : visible && preview?.source === source
       ? <img src={preview.url} alt="" draggable={false} decoding="async" style={style} />
       : <span className="dim">{failed ? 'Preview unavailable' : 'Loading preview…'}</span>}
   </span>;

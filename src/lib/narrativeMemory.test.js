@@ -69,7 +69,7 @@ describe('a choice guides later questions', () => {
     expect(answers['phase:AE']).toBeUndefined();
   });
   it('connects all other framework paths to earlier work', () => {
-    for (const source of Object.values(FRAMEWORK_TYPES).filter(source => source.layout !== 'archetypes')) {
+    for (const source of Object.values(FRAMEWORK_TYPES).filter(source => !['archetypes', 'mmpi2Wizard'].includes(source.layout))) {
       const questions = frameworkQuestions(source);
       const phaseRows = questions.filter(row => row.key.startsWith('phase:'));
       const answers = { [phaseRows[0].key]: 'My earlier decision.' };

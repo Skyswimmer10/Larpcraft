@@ -18,7 +18,9 @@ describe('research and media disk persistence', () => {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}/api/local-data`;
     try {
-      const image = { id: 'IMG', name: 'study.png', type: 'image/png', dataUrl: 'data:image/png;base64,YWJj', size: 3 };
+      const imagePayload = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6r8AAAAASUVORK5CYII=';
+      const imageBytes = Buffer.from(imagePayload, 'base64');
+      const image = { id: 'IMG', name: 'study.png', type: 'image/png', dataUrl: `data:image/png;base64,${imagePayload}`, size: imageBytes.length };
       const pdf = { id: 'PDF', name: 'source.pdf', type: 'application/pdf', dataUrl: 'data:application/pdf;base64,YWJj', size: 3 };
       const research = { REF: { id: 'REF', title: 'Costume sources', credit: 'Source author', panels: [{ id: 'P', type: 'file', file: pdf }, { id: 'T', type: 'table', columns: [{ id: 'name', label: 'Name' }, { id: 'value', label: 'Value' }, { id: 'unit', label: 'Unit' }], rows: [{ id: 'R', cells: { name: 'Cloth', value: '5', unit: 'm' } }] }] } };
       const node = { id: 'C', kind: 'character', title: 'Mira', body: 'Existing prose.', image, narrativeWizard: { answers: { color: 'Blue' } }, researchIds: ['REF'], mediaGallery: [{ id: 'M', type: 'image', file: image, caption: 'Costume study' }, { id: 'V', type: 'video', url: 'https://example.com/greeting.mp4', caption: 'At dusk' }] };
@@ -31,12 +33,17 @@ describe('research and media disk persistence', () => {
       const library = migrateLibrary((await (await fetch(`${base}/library`)).json()).state);
       const project = migrateProject((await (await fetch(`${base}/project`)).json()).state);
       expect(library.research).toEqual(research);
-      expect(project.nodes.C.mediaGallery).toEqual(node.mediaGallery);
+      const savedImage = project.nodes.C.image;
+      expect(savedImage).toEqual({ ...image, dataUrl: expect.stringMatching(/^\/api\/local-assets\/[a-f0-9]{64}\.png$/) });
+      const attachment = await fetch(new URL(savedImage.dataUrl, base));
+      expect(attachment.status).toBe(200);
+      expect(Buffer.from(await attachment.arrayBuffer())).toEqual(imageBytes);
+      const expectedGallery = [{ ...node.mediaGallery[0], file: savedImage }, node.mediaGallery[1]];
+      expect(project.nodes.C.mediaGallery).toEqual(expectedGallery);
       expect(project.nodes.C.researchIds).toEqual(['REF']);
-      expect(project.nodes.C.image).toEqual(image);
       expect(project.nodes.C.narrativeWizard.answers.color).toBe('Blue');
       expect(project).not.toHaveProperty('research');
-      expect(JSON.parse(await fs.readFile(path.join(directory, 'project.json'), 'utf8')).nodes.C.mediaGallery).toEqual(node.mediaGallery);
+      expect(JSON.parse(await fs.readFile(path.join(directory, 'project.json'), 'utf8')).nodes.C.mediaGallery).toEqual(expectedGallery);
     } finally {
       await new Promise(resolve => server.close(resolve));
       const resolved = path.resolve(directory);

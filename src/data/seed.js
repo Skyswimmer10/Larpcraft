@@ -1,5 +1,12 @@
+import { MECHANIC_DESCRIPTION_HINTS, migrateInspectorInstructionDefaults } from '../lib/nodeInspectorHints.js';
+import { MECHANIC_SUBNODE_TYPES, MECHANIC_SUBNODE_KINDS } from './mechanicSubnodes.js';
+export { MECHANIC_SUBNODE_TYPES, MECHANIC_SUBNODE_KINDS } from './mechanicSubnodes.js';
+import { DEFAULT_ITEM_TYPES, ITEM_TAXONOMY_VERSION, migratePhysicalInventory } from '../lib/itemTaxonomy.js';
 import { migrateMechanicIO } from '../lib/mechanicIO.js';
 import { GROUP_FOUNDATIONS, GROUP_FOUNDATIONS_ID } from '../lib/groupFoundations.js';
+import { WOJAK_CHARACTER, WOJAK_GROUP } from './wojak.js';
+import { makeOutdoorLibrary, upgradeOutdoorLibrary } from './outdoorMechanics.js';
+import { addOutdoorArtwork, OUTDOOR_ARTWORK_BATCH_2, OUTDOOR_ARTWORK_BATCH_3, OUTDOOR_ARTWORK_BATCH_4, OUTDOOR_ARTWORK_BATCH_5, OUTDOOR_ARTWORK_BATCH_6, OUTDOOR_ARTWORK_BATCH_7 } from './outdoorArtwork.js';
 import { nlpMetaPrograms } from './nlpMetaPrograms.js';
 import { nlpMetaModel } from './nlpMetaModel.js';
 import { mmpi2Framework } from './mmpi2Framework.js';
@@ -33,20 +40,11 @@ import { CURRENT_MECHANIC_PRIMITIVE_KINDS, CURRENT_MECHANIC_SUBNODE_KINDS } from
 //      game-state fields (build status, availability, placement, assignment,
 //      sensor battery) · edits affect only this game
 
-export const LIB_REV = 38;
-export const SEED_REV = 11;
+export const LIB_REV = 48;
+export const SEED_REV = 12;
 
 // Default item types — seeds the editable lib.itemTypes collection.
-export const DEFAULT_ITEM_TYPES = {
-  artifact: { id: 'artifact', label: 'Artifact', color: '#E0A23C' },
-  gadget: { id: 'gadget', label: 'Gadget', color: '#3EC6D6' },
-  consumable: { id: 'consumable', label: 'Consumable', color: '#E88F8F' },
-  key: { id: 'key', label: 'Key', color: '#E8D25C' },
-  clue: { id: 'clue', label: 'Clue', color: '#5CA8F5' },
-  status: { id: 'status', label: 'Status', color: '#A87BF0' },
-  tool: { id: 'tool', label: 'Tool', color: '#43BF87' },
-  wearable: { id: 'wearable', label: 'Wearable', color: '#F08CB4' },
-};
+export { DEFAULT_ITEM_TYPES } from '../lib/itemTaxonomy.js';
 
 // Location map stage: coordinates for markers/arrows live in a fixed 160×90
 // space (16:9) so they stay put on any screen size, over either base layer
@@ -273,6 +271,8 @@ export const MASTER_ACT_TYPE = {
 };
 
 export const FRAMEWORK_TYPES = {
+  [WOJAK_CHARACTER.id]: WOJAK_CHARACTER,
+  [WOJAK_GROUP.id]: WOJAK_GROUP,
   [GROUP_FOUNDATIONS_ID]: GROUP_FOUNDATIONS,
   fate: {
     id: 'fate',
@@ -835,241 +835,6 @@ export const TASK_DETAIL_TYPES = {
 };
 export const TASK_DETAIL_KINDS = Object.keys(TASK_DETAIL_TYPES);
 
-export const MECHANIC_SUBNODE_TYPES = {
-  progressiveFeedback: {
-    id: 'progressiveFeedback', label: 'Progressive Feedback Mod', color: '#58C7A6', icon: 'zap',
-    purpose: 'Forces the designer to define how success in one part of the task makes the next part easier or more obvious. Creates a positive feedback loop so players feel progress.',
-    attachesTo: ['cooperation', 'taskTemplate'], category: 'gameplayModifiers',
-    fields: [
-      { key: 'feedbackType', label: 'Feedback Type', type: 'multiselect', required: true, options: ['Visual cue', 'Audio cue', 'Physical unlock', 'Information reveal', 'Reduced difficulty', 'Time bonus'] },
-      { key: 'triggerCondition', label: 'Trigger Condition', type: 'text', required: true },
-      { key: 'effectDescription', label: 'Effect Description', type: 'textarea', required: true },
-      { key: 'strengthIntensity', label: 'Strength / Intensity', type: 'select', options: ['Subtle', 'Moderate', 'Strong', 'Dramatic'] },
-      { key: 'canStack', label: 'Can this happen more than once?', type: 'checkbox' },
-    ],
-  },
-  failSafeScaffolding: {
-    id: 'failSafeScaffolding', label: 'Help when players get stuck', color: '#E8D25C', icon: 'layers',
-    purpose: 'Provides structured ways to recover from failure or near-failure. Prevents players from feeling like total failures when they were close to succeeding.',
-    attachesTo: ['cooperation', 'taskTemplate'], category: 'gameplayModifiers',
-    fields: [
-      { key: 'hintLevelCount', label: 'Hint Levels', type: 'number', required: true },
-      { key: 'hintTrigger', label: 'Hint Trigger', type: 'select', required: true, options: ['Time passed', 'Failed attempts', 'Facilitator call', 'Player request', 'Custom'] },
-      { key: 'easierAlternativeEnabled', label: 'Easier Alternative Path', type: 'checkbox' },
-      { key: 'easierAlternativePath', label: 'Alternative Path Notes', type: 'textarea' },
-      { key: 'partialCreditRule', label: 'Partial Credit Rule', type: 'text' },
-      { key: 'skipEnabled', label: 'Skip Option', type: 'checkbox' },
-      { key: 'skipCondition', label: 'Skip Condition / Consequence', type: 'textarea' },
-      { key: 'gracePeriodMinutes', label: 'Grace Period', type: 'number', suffix: 'minutes' },
-    ],
-  },
-  escalatingPressure: {
-    id: 'escalatingPressure', label: 'Increasing pressure', color: '#E86464', icon: 'clock',
-    purpose: 'Creates growing urgency and difficulty during the task. Pressure can increase through time, physical demand, environmental changes, or other escalating factors.',
-    attachesTo: ['cooperation', 'taskTemplate'], category: 'gameplayModifiers',
-    fields: [
-      { key: 'pressureType', label: 'Pressure Type', type: 'multiselect', required: true, options: ['Time', 'Physical demand', 'Environmental change', 'Noise/light', 'Resource drain', 'NPC pressure'] },
-      { key: 'baseDurationMinutes', label: 'Base Duration', type: 'number', required: true, suffix: 'minutes' },
-      { key: 'escalationTrigger', label: 'Escalation Trigger', type: 'text', required: true },
-      { key: 'escalationEffect', label: 'Escalation Effect', type: 'textarea', required: true },
-      { key: 'canBePaused', label: 'Can Be Paused', type: 'checkbox' },
-    ],
-  },
-  cooperativeEthosRole: {
-    id: 'cooperativeEthosRole', label: 'Cooperative Ethos / Role Mod', color: '#A87BF0', icon: 'user',
-    purpose: 'Defines how cooperation should emerge in the task, either through differentiated roles or synchronized team actions, and sets the expected social tone of play.',
-    attachesTo: ['cooperation', 'taskTemplate'], category: 'gameplayModifiers',
-    fields: [
-      { key: 'cooperationStyle', label: 'Cooperation Style', type: 'select', required: true, options: ['Differentiated roles', 'Synchronized action', 'Relay', 'Parallel tracks', 'Shared planning'] },
-      { key: 'roleSuggestions', label: 'Role Suggestions', type: 'textarea' },
-      { key: 'ethosTone', label: 'Ethos Tone', type: 'select', required: true, options: ['Calm trust', 'Urgent coordination', 'Playful chaos', 'Mutual support', 'Leadership rotation'] },
-      { key: 'ethosToneGuidance', label: 'Ethos Tone Guidance', type: 'readonly', required: true },
-      { key: 'teamDiscussionPrompt', label: 'Team Discussion Prompt', type: 'text' },
-    ],
-  },
-  noSoloEnforcer: {
-    id: 'noSoloEnforcer', label: 'No-Solo Enforcer', color: '#F08CB4', icon: 'cross',
-    purpose: 'Structurally prevents a single player from completing the task alone by enforcing physical, spatial, or timing requirements.',
-    attachesTo: ['cooperation', 'taskTemplate'], category: 'gameplayModifiers',
-    fields: [
-      { key: 'enforcementType', label: 'Enforcement Type', type: 'multiselect', required: true, options: ['Simultaneous actions', 'Physical distance', 'Different information', 'Multiple props', 'Timing split', 'Role lock'] },
-      { key: 'minimumPlayers', label: 'Minimum Players', type: 'number', required: true },
-    ],
-  },
-  arbitration: {
-    id: 'arbitration', label: 'Arbitration Mod', color: '#5CA8F5', icon: 'flag',
-    purpose: 'Handles situations where real-world conditions create uncertainty or variance. Provides tolerance and fallback rules.',
-    attachesTo: ['cooperation', 'taskTemplate', '*'], category: 'gameplayModifiers',
-    fields: [
-      { key: 'varianceHandling', label: 'Variance Handling', type: 'select', required: true, options: ['Strict', 'Small tolerance', 'Generous tolerance', 'Facilitator judgment'] },
-      { key: 'toleranceDescription', label: 'Tolerance Description', type: 'text' },
-      { key: 'partialCreditRule', label: 'Partial Credit Rule', type: 'text' },
-      { key: 'facilitatorOverride', label: 'Facilitator Override', type: 'checkbox' },
-      { key: 'logging', label: 'Logging', type: 'checkbox' },
-    ],
-  },
-  teamDiscussionPrompt: {
-    id: 'teamDiscussionPrompt', label: 'Team Discussion Prompt', color: '#43BF87', icon: 'book',
-    purpose: 'Allows the designer to insert a specific question or prompt that the team should discuss before, during, or after a task. This subnode is reusable across many different tasks.',
-    attachesTo: ['cooperation', 'taskTemplate', '*'], reusable: true, category: 'gameplayModifiers',
-    fields: [
-      { key: 'discussionPrompt', label: 'Discussion Prompt', type: 'textarea', required: true },
-      { key: 'whenToUse', label: 'When to Use', type: 'select', options: ['Before task', 'During task', 'After task', 'Between attempts'] },
-    ],
-  },
-  facilitatorNote: {
-    id: 'facilitatorNote', label: 'Facilitator Note', color: '#8B92A6', icon: 'pin',
-    purpose: 'A simple, reusable note that can be attached to any task or subnode. It contains guidance for the person running the game.',
-    attachesTo: ['cooperation', 'taskTemplate', '*'], reusable: true, category: 'supporting',
-    fields: [
-      { key: 'facilitatorGuidance', label: 'Facilitator Guidance', type: 'textarea', required: true },
-    ],
-  },
-  triggerDelay: {
-    id: 'triggerDelay', label: 'Trigger Delay', color: '#5CA8F5', icon: 'clock',
-    purpose: 'Adds a delay before the sensor or actuator activates after the trigger condition is met.',
-    attachesTo: ['sensorNode', 'actuatorNode', '*'], reusable: true, category: 'gameplayModifiers',
-    fields: [
-      { key: 'purpose', label: 'Purpose', type: 'readonly', required: true },
-      { key: 'delayDuration', label: 'Delay Duration', type: 'text', required: true },
-      { key: 'delayType', label: 'Delay Type', type: 'select', options: ['Fixed', 'Random', 'Variable'] },
-    ],
-  },
-  frequencyControl: {
-    id: 'frequencyControl', label: 'Frequency Control', color: '#E8D25C', icon: 'clock',
-    purpose: 'Deprecated. Limit how often this happens now lives inside Sensor and Actuator nodes.',
-    attachesTo: ['sensorNode', 'actuatorNode', 'taskTemplate', '*'], reusable: true, category: 'gameplayModifiers',
-    deprecated: true, hiddenFromPalette: true,
-    fields: [
-      { key: 'purpose', label: 'Purpose', type: 'readonly', required: true },
-      { key: 'maxTriggersPerSession', label: 'Max Triggers per Session', type: 'text', required: true },
-      { key: 'cooldown', label: 'Cooldown / Frequency Rule', type: 'text' },
-    ],
-  },
-  multipleOutputLogic: {
-    id: 'multipleOutputLogic', label: 'Multi-Output Resolver', color: '#A87BF0', icon: 'swap',
-    purpose: 'Defines different outputs based on different input conditions.',
-    attachesTo: ['sensorNode', 'actuatorNode', '*'], reusable: true, category: 'gameplayModifiers',
-    fields: [
-      { key: 'purpose', label: 'Purpose', type: 'readonly', required: true },
-      { key: 'inputConditions', label: 'Input Conditions', type: 'textarea', required: true },
-      { key: 'correspondingOutputs', label: 'Corresponding Outputs', type: 'textarea', required: true },
-      { key: 'defaultOutput', label: 'Default Output', type: 'text' },
-    ],
-  },
-  conditionalActivation: {
-    id: 'conditionalActivation', label: 'Conditional Activation', color: '#E0A23C', icon: 'flag',
-    purpose: 'Requires additional conditions to be met before the sensor or actuator can activate.',
-    attachesTo: ['sensorNode', 'actuatorNode', '*'], reusable: true, category: 'gameplayModifiers',
-    fields: [
-      { key: 'purpose', label: 'Purpose', type: 'readonly', required: true },
-      { key: 'requiredConditions', label: 'Required Conditions', type: 'textarea', required: true },
-      { key: 'logicType', label: 'Logic Type', type: 'select', options: ['AND', 'OR'] },
-    ],
-  },
-  value: {
-    id: 'value', label: 'Value', color: '#E8D25C', icon: 'pin',
-    purpose: 'Defines numeric or tradable value of an item or resource.',
-    attachesTo: ['*'], reusable: true, category: 'gameplayModifiers',
-    fields: [
-      { key: 'purpose', label: 'Purpose', type: 'readonly', required: true },
-      { key: 'initialValue', label: 'Initial Value', type: 'text' },
-      { key: 'currentValue', label: 'Current Value', type: 'text' },
-      { key: 'maxValue', label: 'Max Value', type: 'text' },
-    ],
-  },
-  lifespan: {
-    id: 'lifespan', label: 'Lifespan', color: '#43BF87', icon: 'clock',
-    purpose: 'Defines how long this item or resource persists.',
-    attachesTo: ['*'], reusable: true, category: 'gameplayModifiers',
-    fields: [
-      { key: 'purpose', label: 'Purpose', type: 'readonly', required: true },
-      { key: 'lifespanType', label: 'Lifespan Type', type: 'select', required: true, options: ['Task only', 'Full session/game', 'Permanent', 'Custom'] },
-      { key: 'description', label: 'Description', type: 'textarea' },
-    ],
-  },
-  spendUseRule: {
-    id: 'spendUseRule', label: 'Spend / Use Rule', color: '#E0A23C', icon: 'swap',
-    purpose: 'Defines how this item or resource can be spent or used.',
-    attachesTo: ['*'], reusable: true, category: 'gameplayModifiers',
-    fields: [
-      { key: 'purpose', label: 'Purpose', type: 'readonly', required: true },
-      { key: 'usageRules', label: 'Usage Rules', type: 'textarea', required: true },
-      { key: 'limitations', label: 'Limitations', type: 'textarea' },
-    ],
-  },
-  spectrumOfYesOutcomes: {
-    id: 'spectrumOfYesOutcomes', label: 'Spectrum of Yes Outcomes', color: '#8B7BF5', icon: 'layers',
-    purpose: 'Defines the graduated outcome levels for the task, from best to worst.',
-    attachesTo: ['cooperation', 'taskTemplate', '*'], reusable: true, category: 'gameplayModifiers',
-    fields: [
-      { key: 'purpose', label: 'Purpose', type: 'readonly', required: true },
-      { key: 'outcomeLevels', label: 'Outcome Levels', type: 'textarea', required: true },
-      { key: 'yesAndDescription', label: 'Yes and', type: 'textarea' },
-      { key: 'yesDescription', label: 'Yes', type: 'textarea' },
-      { key: 'yesButDescription', label: 'Yes but', type: 'textarea' },
-      { key: 'noButDescription', label: 'No but', type: 'textarea' },
-      { key: 'noDescription', label: 'No', type: 'textarea' },
-      { key: 'noAndDescription', label: 'No and', type: 'textarea' },
-      { key: 'defaultSelection', label: 'Default Selection', type: 'multiselect', options: ['Yes and', 'Yes', 'Yes but', 'No but', 'No', 'No and'] },
-    ],
-  },
-  readinessStatus: {
-    id: 'readinessStatus', label: 'Readiness Status', color: '#6FD9A7', icon: 'flag',
-    purpose: 'Shows the current development or readiness state of the attached element.',
-    attachesTo: ['*'], reusable: true, category: 'supporting',
-    fields: [
-      { key: 'purpose', label: 'Purpose', type: 'readonly', required: true },
-      { key: 'status', label: 'Status', type: 'select', required: true, options: ['Draft', 'In Progress', 'Ready for Testing', 'Ready', 'Retired'] },
-      { key: 'notes', label: 'Notes', type: 'textarea' },
-    ],
-  },
-  player: {
-    id: 'player', label: 'Player', color: '#5CA8F5', icon: 'user',
-    purpose: 'Selects one or more players from the game player database.',
-    attachesTo: ['*'], reusable: true, category: 'supporting',
-    fields: [
-      { key: 'playerIds', label: 'Players', type: 'playerRefs' },
-    ],
-  },
-  team: {
-    id: 'team', label: 'Team', color: '#E0A23C', icon: 'layers',
-    purpose: 'Selects one or more teams from the game team database.',
-    attachesTo: ['*'], reusable: true, category: 'supporting',
-    fields: [
-      { key: 'teamIds', label: 'Teams', type: 'teamRefs' },
-    ],
-  },
-  comment: {
-    id: 'comment', label: 'Comment', color: '#E8D25C', icon: 'book',
-    purpose: 'Freeform comment or designer note attached to any element.',
-    attachesTo: ['*'], reusable: true, category: 'supporting',
-    fields: [
-      { key: 'purpose', label: 'Purpose', type: 'readonly', required: true },
-      { key: 'commentText', label: 'Comment Text', type: 'textarea', required: true },
-      { key: 'authorDate', label: 'Author / Date', type: 'text' },
-    ],
-  },
-  coreMechanicModifier: {
-    id: 'coreMechanicModifier', label: 'Core Mechanic Modifier', color: '#E0A23C', icon: 'cog',
-    purpose: 'Allows the designer to deliberately change one core aspect of the task to create a meaningfully different experience or difficulty level.',
-    attachesTo: ['cooperation', 'taskTemplate'], category: 'gameplayModifiers',
-    fields: [
-      { key: 'variationCategory', label: 'Variation Category', type: 'select', required: true, options: ['Timing', 'Space', 'Body limit', 'Information', 'Props', 'Sensors', 'Resources', 'Difficulty'] },
-      { key: 'variationDescription', label: 'Variation Description', type: 'textarea', required: true },
-      { key: 'canBeCombined', label: 'Can Be Combined', type: 'checkbox' },
-    ],
-  },
-  actionTypePattern: {
-    id: 'actionTypePattern', label: 'Action Type Pattern', color: '#58C7A6', icon: 'cog',
-    description: 'Choose a human-readable action pattern, then define its advantages, effects, and variations. Saved values can be recalled whenever that mechanism is selected again.',
-    attachesTo: ['action', 'actionSequence', 'cooperation', 'taskTemplate', '*'], reusable: true, category: 'gameplayModifiers',
-    fields: [],
-  },
-};
-
-export const MECHANIC_SUBNODE_KINDS = Object.keys(MECHANIC_SUBNODE_TYPES);
-
 // Blank factories for the Library's "+ New …" buttons and id prefixes.
 export const LIB_PREFIX = {
   items: 'LIB-ITM-', locations: 'LIB-LOC-', mechanics: 'LIB-MECH-N', sensors: 'LIB-SEN-N',
@@ -1081,7 +846,7 @@ const mechanicSubnodeFieldDefault = (field) => {
   if (field.type === 'checkbox') return false;
   if (field.type === 'number') return field.required ? 1 : 0;
   if (field.type === 'multiselect' || field.type === 'playerRefs' || field.type === 'teamRefs') return [];
-  if (field.type === 'select') return field.options?.[0] || '';
+  if (field.type === 'select' || field.type === 'segments') return field.options?.[0] || '';
   if (field.type === 'readonly') return '';
   return '';
 };
@@ -1108,7 +873,7 @@ export const MECHANIC_SUBNODE_BLANK = (id, kind = 'progressiveFeedback') => {
     kind: t.id,
     name: t.label,
     purpose: t.purpose,
-    description: t.description || t.purpose || '',
+    description: '',
     color: t.color,
     icon: t.icon,
     category: t.category || 'gameplayModifiers',
@@ -1122,8 +887,8 @@ export const MECHANIC_SUBNODE_BLANK = (id, kind = 'progressiveFeedback') => {
 };
 
 export const LIB_BLANK = {
-  items: (id) => ({ id, name: 'New item template', type: 'gadget', description: '', propNotes: '', loreNotes: '', origin: '', persistsAcrossTasks: false, mechanicIds: [], sensorReqs: [], image: null }),
-  locations: (id) => ({ id, name: 'New location template', notes: '', safety: '', image: null }),
+  items: (id) => ({ id, name: 'New item template', type: 'prop', code: '', physicalDetails: {}, interaction_type: '', currency: {}, description: '', propNotes: '', loreNotes: '', origin: '', persistsAcrossTasks: false, mechanicIds: [], sensorReqs: [], image: null }),
+  locations: (id) => ({ id, name: 'New location template', category: '', schematic: null, notes: '', safety: '', image: null }),
   mechanics: (id) => ({ id, name: 'New mechanic', summary: '', params: [] }),
   sensors: (id) => ({ id, kind: 'New sensor type', label: '' }),
   // Reusable node templates saved from the new Node Builder.
@@ -1318,7 +1083,7 @@ const migrateActionGraph = (graph = {}, ensureInstruction = false) => {
 export function migrateLibrary(saved) {
   if (!saved || typeof saved !== 'object' || !saved.items) return makeLibrarySeed();
   const seed = makeLibrarySeed();
-  const merged = { ...saved };
+  let merged = migratePhysicalInventory(saved, { library: true });
   const savedRev = Number(saved.rev || 0);
 
   if (saved.primitives || saved.elements || saved.elementTypes) {
@@ -1369,7 +1134,14 @@ export function migrateLibrary(saved) {
   for (const key of Object.keys(seed)) {
     if (merged[key] === undefined) merged[key] = seed[key];
   }
-  merged.itemTypes = { ...seed.itemTypes, ...(merged.itemTypes || {}) };
+  if (savedRev < 41) merged = upgradeOutdoorLibrary(merged);
+  if (savedRev < 42) merged = addOutdoorArtwork(merged);
+  if (savedRev < 43) merged = addOutdoorArtwork(merged, OUTDOOR_ARTWORK_BATCH_2);
+  if (savedRev < 44) merged = addOutdoorArtwork(merged, OUTDOOR_ARTWORK_BATCH_3);
+  if (savedRev < 45) merged = addOutdoorArtwork(merged, OUTDOOR_ARTWORK_BATCH_4);
+  if (savedRev < 46) merged = addOutdoorArtwork(merged, OUTDOOR_ARTWORK_BATCH_5);
+  if (savedRev < 47) merged = addOutdoorArtwork(merged, OUTDOOR_ARTWORK_BATCH_6);
+  if (savedRev < 48) merged = addOutdoorArtwork(merged, OUTDOOR_ARTWORK_BATCH_7);
   merged.actionPatternMechanisms = Object.fromEntries(Object.entries({
     ...(seed.actionPatternMechanisms || {}),
     ...(merged.actionPatternMechanisms || {}),
@@ -1842,7 +1614,7 @@ export function migrateLibrary(saved) {
   }
   delete merged.mechPrimitives['LIB-MPRIM-CHALLENGE-CORE'];
   merged.rev = LIB_REV;
-  return migrateMechanicIO(merged);
+  return migrateInspectorInstructionDefaults(migrateMechanicIO(merged));
 }
 
 const turtleSvg = (label, color) => ({
@@ -1861,7 +1633,7 @@ const mechanicSubnodeInstance = (id, subnodeKind, title, x, y, fields = {}) => {
     title,
     x,
     y,
-    body: type.purpose || '',
+    body: '',
     color: type.color || '#8B92A6',
     icon: type.icon || 'pin',
     category: type.category || 'gameplayModifiers',
@@ -2181,8 +1953,9 @@ function makeTurtleCostumeMechanicsStructure() {
 }
 
 export function makeLibrarySeed() {
-  return {
+  const library = {
     rev: LIB_REV,
+    ...makeOutdoorLibrary(),
     research: {},
     mechanicsSources: {},
 
@@ -2210,15 +1983,15 @@ export function makeLibrarySeed() {
     },
 
     items: {
-      'LIB-ITM-001': { id: 'LIB-ITM-001', name: 'Cipher-Key', type: 'artifact', description: 'An ancient-looking brass key used for unlocking a sealed room.', propNotes: 'Heavy brass key, detailed engravings. Cast a spare per game.', loreNotes: 'Rumored to be made from meteoritic iron.', mechanicIds: ['LIB-MECH-LOCK'], sensorReqs: [{ sensorId: 'LIB-SEN-NFC', note: 'confirms pickup' }], image: null },
-      'LIB-ITM-002': { id: 'LIB-ITM-002', name: 'Encrypted Dataslate', type: 'artifact', description: 'A weathered military dataslate containing corrupted data. Needs to be decoded.', propNotes: 'Plastic + metal case, low-res OLED, four buttons, 2×AA.', loreNotes: 'Recovered from a crash site.', mechanicIds: ['LIB-MECH-DECRYPT', 'LIB-MECH-COMMS'], sensorReqs: [{ sensorId: 'LIB-SEN-NFC', note: 'dock detects slate' }, { sensorId: 'LIB-SEN-BTN', note: 'cipher input' }], image: null },
-      'LIB-ITM-003': { id: 'LIB-ITM-003', name: 'Serum Vial', type: 'gadget', description: 'A glowing vial required for the antidote ritual.', propNotes: 'Glow vial, UV-reactive fluid.', loreNotes: '', mechanicIds: ['LIB-MECH-REVIVE'], sensorReqs: [], image: null },
-      'LIB-ITM-004': { id: 'LIB-ITM-004', name: 'Old-school Key Card', type: 'artifact', description: 'An embossed magstripe card that opens sector gates.', propNotes: 'Embossed magstripe card, weathered edges.', loreNotes: '', mechanicIds: ['LIB-MECH-ACCESS'], sensorReqs: [{ sensorId: 'LIB-SEN-PRX', note: 'gate unlock check' }], image: null },
-      'LIB-ITM-005': { id: 'LIB-ITM-005', name: 'Comms Unit', type: 'gadget', description: 'Team radio tuned to the operation frequency.', propNotes: 'Repainted walkie, weathered.', loreNotes: '', mechanicIds: ['LIB-MECH-COMMS'], sensorReqs: [], image: null },
-      'LIB-ITM-006': { id: 'LIB-ITM-006', name: 'Signal Beacon', type: 'gadget', description: 'Extraction call-in beacon for finales.', propNotes: '3D-printed shell, ESP32 + LED ring.', loreNotes: '', mechanicIds: [], sensorReqs: [{ sensorId: 'LIB-SEN-RF', note: 'GM console receiver' }], image: null },
-      'LIB-ITM-007': { id: 'LIB-ITM-007', name: 'UV Torch', type: 'gadget', description: 'Reveals hidden ink markings.', propNotes: 'Consumer UV flashlight.', loreNotes: '', mechanicIds: ['LIB-MECH-UV'], sensorReqs: [], image: null },
+      'LIB-ITM-001': { id: 'LIB-ITM-001', name: 'Cipher-Key', type: 'key', description: 'An ancient-looking brass key used for unlocking a sealed room.', propNotes: 'Heavy brass key, detailed engravings. Cast a spare per game.', loreNotes: 'Rumored to be made from meteoritic iron.', mechanicIds: ['LIB-MECH-LOCK'], sensorReqs: [{ sensorId: 'LIB-SEN-NFC', note: 'confirms pickup' }], image: null },
+      'LIB-ITM-002': { id: 'LIB-ITM-002', name: 'Encrypted Dataslate', type: 'electronics', description: 'A weathered military dataslate containing corrupted data. Needs to be decoded.', propNotes: 'Plastic + metal case, low-res OLED, four buttons, 2×AA.', loreNotes: 'Recovered from a crash site.', mechanicIds: ['LIB-MECH-DECRYPT', 'LIB-MECH-COMMS'], sensorReqs: [{ sensorId: 'LIB-SEN-NFC', note: 'dock detects slate' }, { sensorId: 'LIB-SEN-BTN', note: 'cipher input' }], image: null },
+      'LIB-ITM-003': { id: 'LIB-ITM-003', name: 'Serum Vial', type: 'prop', description: 'A glowing vial required for the antidote ritual.', propNotes: 'Glow vial, UV-reactive fluid.', loreNotes: '', mechanicIds: ['LIB-MECH-REVIVE'], sensorReqs: [], image: null },
+      'LIB-ITM-004': { id: 'LIB-ITM-004', name: 'Old-school Key Card', type: 'electronics', description: 'An embossed magstripe card that opens sector gates.', propNotes: 'Embossed magstripe card, weathered edges.', loreNotes: '', mechanicIds: ['LIB-MECH-ACCESS'], sensorReqs: [{ sensorId: 'LIB-SEN-PRX', note: 'gate unlock check' }], image: null },
+      'LIB-ITM-005': { id: 'LIB-ITM-005', name: 'Comms Unit', type: 'electronics', description: 'Team radio tuned to the operation frequency.', propNotes: 'Repainted walkie, weathered.', loreNotes: '', mechanicIds: ['LIB-MECH-COMMS'], sensorReqs: [], image: null },
+      'LIB-ITM-006': { id: 'LIB-ITM-006', name: 'Signal Beacon', type: 'electronics', description: 'Extraction call-in beacon for finales.', propNotes: '3D-printed shell, ESP32 + LED ring.', loreNotes: '', mechanicIds: [], sensorReqs: [{ sensorId: 'LIB-SEN-RF', note: 'GM console receiver' }], image: null },
+      'LIB-ITM-007': { id: 'LIB-ITM-007', name: 'UV Torch', type: 'tool', description: 'Reveals hidden ink markings.', propNotes: 'Consumer UV flashlight.', loreNotes: '', mechanicIds: ['LIB-MECH-UV'], sensorReqs: [], image: null },
       'LIB-ITM-008': { id: 'LIB-ITM-008', name: 'Medkit Prop', type: 'consumable', description: 'Revive kit: bandage cards + ritual instructions.', propNotes: 'Surplus pouch, 12 bandage cards.', loreNotes: '', mechanicIds: ['LIB-MECH-REVIVE'], sensorReqs: [], image: null },
-      'LIB-ITM-MACRODROID-PHONE': { id: 'LIB-ITM-MACRODROID-PHONE', name: 'MacroDroid Phone Bridge', type: 'gadget', description: 'Android phone running MacroDroid to receive the GPS trigger and play the assigned MP3 through a speaker.', propNotes: 'Phone with MacroDroid macro, charged battery, paired speaker, local MP3 files, and mobile data/GPS enabled.', loreNotes: '', mechanicIds: [], sensorReqs: [], image: null },
+      'LIB-ITM-MACRODROID-PHONE': { id: 'LIB-ITM-MACRODROID-PHONE', name: 'MacroDroid Phone Bridge', type: 'electronics', description: 'Android phone running MacroDroid to receive the GPS trigger and play the assigned MP3 through a speaker.', propNotes: 'Phone with MacroDroid macro, charged battery, paired speaker, local MP3 files, and mobile data/GPS enabled.', loreNotes: '', mechanicIds: [], sensorReqs: [], image: null },
     },
 
     locations: {
@@ -2245,33 +2018,33 @@ export function makeLibrarySeed() {
       'LIB-MPRIM-GAME-TYPE': {
         id: 'LIB-MPRIM-GAME-TYPE', name: 'Game Type', mechKind: 'gameType', category: 'action',
         baseKind: 'mechanic', color: '#65D6D0', icon: 'users',
-        defaultBody: 'Who plays, how they work together, and what happens between tries.',
+        defaultBody: '', description: MECHANIC_DESCRIPTION_HINTS.gameType,
         gameType: { scope: 'activity' }, w: 290,
         inputs: ['in'], outputs: ['out'], refs: {}, collapseDepth: 0, oldNode: false,
       },
       'LIB-MPRIM-GOAL': {
         id: 'LIB-MPRIM-GOAL', name: 'Goal', mechKind: 'goal', category: 'action',
         baseKind: 'mechanic', color: '#E8D25C', icon: 'target',
-        defaultBody: 'Describe what the player is going to achieve.',
+        defaultBody: '', description: MECHANIC_DESCRIPTION_HINTS.goal,
         inputs: ['in'], outputs: ['achieved'], refs: {}, collapseDepth: 0, oldNode: false,
       },
       'LIB-MPRIM-TASK-TEMPLATE': {
         id: 'LIB-MPRIM-TASK-TEMPLATE', name: 'Task Template', mechKind: 'taskTemplate',
         baseKind: 'mechanic', color: '#8B7BF5', icon: 'layers', inputs: ['start'], outputs: ['complete', 'branch'],
-        defaultBody: 'Reusable collapsed container for a complete task graph. Expand to edit the internal mechanics.',
+        defaultBody: '', description: MECHANIC_DESCRIPTION_HINTS.taskTemplate,
         estMinutes: 20, minPlayers: 3, maxPlayers: 7, crew: 0, recommendedCrew: '', refs: {}, collapseDepth: 1,
         difficultyPressure: 'Medium', reusableAsLibraryTemplate: true,
       },
       'LIB-MPRIM-COOPERATION': {
         id: 'LIB-MPRIM-COOPERATION', name: 'Cooperation', mechKind: 'cooperation',
         baseKind: 'mechanic', category: 'mechanic', color: '#A87BF0', icon: 'users', inputs: ['in'], outputs: ['out'],
-        defaultBody: 'Define how players coordinate, divide roles, or act together.',
+        defaultBody: '', description: MECHANIC_DESCRIPTION_HINTS.cooperation,
         estMinutes: 5, crew: 0, refs: {}, collapseDepth: 0, cooperationStyle: 'Parallel', attachedSubnodeIds: [],
       },
       'LIB-MPRIM-PHYSICAL-RESTRICTION': {
         id: 'LIB-MPRIM-PHYSICAL-RESTRICTION', name: 'Physical Restriction', mechKind: 'physicalRestriction',
         baseKind: 'state', color: '#E86464', icon: 'cross', inputs: ['apply'], outputs: ['restricted', 'released'],
-        defaultBody: 'Applies a body, movement, communication, or carrying limitation with explicit safety and stop rules.',
+        defaultBody: '', description: MECHANIC_DESCRIPTION_HINTS.physicalRestriction,
         estMinutes: 1, crew: 1, refs: {}, collapseDepth: 0, restrictionType: 'Blindfold',
         connectTo: { nodeIds: [] },
         safetyRule: '', stopCondition: '', noteColor: '#E86464', attachedSubnodeIds: [],
@@ -2279,7 +2052,7 @@ export function makeLibrarySeed() {
       'LIB-MPRIM-PROP-INTERACTION': {
         id: 'LIB-MPRIM-PROP-INTERACTION', name: 'Prop Interaction', mechKind: 'propInteraction',
         baseKind: 'objective', color: '#E0A23C', icon: 'swap', inputs: ['in'], outputs: ['success', 'fail', 'reset'],
-        defaultBody: 'Defines how players manipulate existing physical item/artifact records: carry, balance, sort, throw, assemble, unlock, or trade.',
+        defaultBody: '', description: MECHANIC_DESCRIPTION_HINTS.propInteraction,
         estMinutes: 8, crew: 0, refs: {}, collapseDepth: 0, interactionType: 'Balance',
         successCondition: '', failureCondition: '', resetProcedure: '',
         connectTo: { itemIds: [], sensorIds: [], nodeIds: [], ideas: [] },
@@ -2288,7 +2061,7 @@ export function makeLibrarySeed() {
       'LIB-MPRIM-SENSOR-NODE': {
         id: 'LIB-MPRIM-SENSOR-NODE', name: 'Sensor Node', mechKind: 'sensorNode',
         baseKind: 'sensor', color: '#3EC6D6', icon: 'zap', inputs: ['watch'], outputs: ['triggered'],
-        defaultBody: 'Gameplay sensor: what it detects, what input activates it, and when it should trigger in the game.',
+        defaultBody: '', description: MECHANIC_DESCRIPTION_HINTS.sensorNode,
         estMinutes: 1, crew: 0, refs: {}, collapseDepth: 0, sensorType: 'Pressure',
         zoneReference: '', inputRequired: '', triggerCondition: '',
         frequencyLimitEnabled: false, frequencyTriggerCount: 1, frequencyTimePeriod: '1 minute',
@@ -2298,7 +2071,7 @@ export function makeLibrarySeed() {
       'LIB-MPRIM-ACTUATOR-NODE': {
         id: 'LIB-MPRIM-ACTUATOR-NODE', name: 'Actuator Node', mechKind: 'actuatorNode',
         baseKind: 'mechanic', color: '#5CA8F5', icon: 'flag', inputs: ['activate'], outputs: ['effect'],
-        defaultBody: 'Gameplay output: what happens in the world when this actuator fires.',
+        defaultBody: '', description: MECHANIC_DESCRIPTION_HINTS.actuatorNode,
         estMinutes: 1, crew: 0, refs: {}, collapseDepth: 0, actuatorType: 'Light',
         audioFileRef: '', outputDuration: '', outputIntensity: '', outputRhythm: '', resetBehavior: '',
         frequencyLimitEnabled: false, frequencyTriggerCount: 1, frequencyTimePeriod: '1 minute',
@@ -2308,7 +2081,7 @@ export function makeLibrarySeed() {
       'LIB-MPRIM-ACTION': {
         id: 'LIB-MPRIM-ACTION', name: 'BG Mechanics', mechKind: 'action', category: 'action',
         baseKind: 'mechanic', color: '#58C7A6', icon: 'zap', inputs: ['available'], outputs: ['complete'],
-        defaultBody: 'One atomic physical, cognitive, or social step performed by a player or team.',
+        defaultBody: '', description: MECHANIC_DESCRIPTION_HINTS.action,
         estMinutes: 1, crew: 0, refs: {}, collapseDepth: 0,
         tokenMechanismId: '', orderMechanismId: '', specialMechanismId: '', attachedSubnodeIds: [],
       },
@@ -2320,7 +2093,7 @@ export function makeLibrarySeed() {
       'LIB-MPRIM-CHARACTER-STATE': {
         id: 'LIB-MPRIM-CHARACTER-STATE', name: 'Character State', mechKind: 'characterState',
         baseKind: 'state', color: '#F08CB4', icon: 'user', inputs: ['observe'], outputs: ['respond', 'change'],
-        defaultBody: 'Pre-programmed character/NPC state for dialogue trees and AI agent behavior.',
+        defaultBody: '', description: MECHANIC_DESCRIPTION_HINTS.characterState,
         estMinutes: 1, crew: 0, refs: {}, collapseDepth: 0, emotionalState: 'Neutral',
         behavioralNotes: '', nodeColor: '#F08CB4', attachedSubnodeIds: [],
         deprecated: true, hiddenFromPalette: true,
@@ -2337,7 +2110,7 @@ export function makeLibrarySeed() {
         id: 'LIB-MPRIM-PROGRESS-STATE', name: 'Progress State', mechKind: 'progressState',
         baseKind: 'mechanic', category: 'supporting', color: '#A87BF0', icon: 'pin',
         inputs: ['attach'], outputs: ['progress'],
-        defaultBody: 'Visual task completion tracker: shows how many of 10 steps are complete.',
+        defaultBody: '', description: MECHANIC_DESCRIPTION_HINTS.progressState,
         estMinutes: 1, crew: 0, currentProgress: 1, visualStyle: 'Segmented bar',
       },
     },
@@ -2353,6 +2126,7 @@ export function makeLibrarySeed() {
 
     // Editable type systems (persist across games in the Library).
     itemTypes: { ...DEFAULT_ITEM_TYPES },
+    itemTaxonomyVersion: ITEM_TAXONOMY_VERSION,
     narrativeCategories: { ...DEFAULT_NARRATIVE_CATEGORIES },
     mechanicRestrictionTypes: {
       'RST-BLINDFOLD': { id: 'RST-BLINDFOLD', label: 'Blindfold', custom: false },
@@ -2736,11 +2510,14 @@ export function makeLibrarySeed() {
       },
     },
   };
+  for (const record of Object.values(library.mechStructures)) record.builtIn = true;
+  return library;
 }
 
 export function makeEmptyProject(name = 'Untitled game') {
   return {
     rev: SEED_REV,
+    itemTaxonomyVersion: ITEM_TAXONOMY_VERSION,
     // Per-game backdrop images are controlled separately for the application
     // header and the main content/canvas area.
     meta: {
@@ -2797,7 +2574,7 @@ function storyboardFromTaskGraph(taskNodes = {}, taskEdges = []) {
 export function migrateProject(saved) {
   if (!saved || typeof saved !== 'object' || !saved.meta || !saved.nodes) return makeProjectSeed();
   const base = makeEmptyProject(saved.meta.name || 'Untitled game');
-  const merged = { ...saved };
+  const merged = migratePhysicalInventory(saved);
   for (const key of Object.keys(base)) {
     if (merged[key] === undefined) merged[key] = base[key];
   }
@@ -2904,7 +2681,7 @@ export function migrateProject(saved) {
     };
   }
   merged.rev = SEED_REV;
-  return migrateMechanicIO(merged);
+  return migrateInspectorInstructionDefaults(migrateMechanicIO(merged));
 }
 
 // Demo game: Operation Chimera, built from the library templates above.
@@ -2913,6 +2690,7 @@ export function makeProjectSeed() {
   const dynamics = cloneDefaultStoryDynamicsGraph();
   return {
     rev: SEED_REV,
+    itemTaxonomyVersion: ITEM_TAXONOMY_VERSION,
     meta: {
       name: 'Operation Chimera', prefix: 'CHM', createdAt: Date.now(),
       backdrops: {
@@ -2969,13 +2747,13 @@ export function makeProjectSeed() {
 
     // Item INSTANCES: template fields copied at import time + game state.
     items: {
-      'CHM-A-004': { id: 'CHM-A-004', templateId: 'LIB-ITM-001', name: 'Cipher-Key', type: 'artifact', buildStatus: 'tested', availability: 'ready', description: 'An ancient-looking brass key used for unlocking the central server room.', propNotes: 'Heavy brass key, detailed engravings. Spare taped inside GM binder p.12.', loreNotes: 'Rumored to be made from meteoritic iron.', locationId: 'LOC-S7', mechanicIds: ['LIB-MECH-LOCK'], sensorReqs: [{ sensorId: 'RFID-07', note: 'confirms pickup, fires key_obtained' }], image: null, assignedTo: null },
-      'CHM-A-007': { id: 'CHM-A-007', templateId: 'LIB-ITM-002', name: 'Encrypted Dataslate', type: 'artifact', buildStatus: 'build', availability: 'ready', description: 'A weathered military dataslate containing corrupted operational data. Needs to be decoded.', propNotes: 'Custom plastic + metal case, low-res OLED, four buttons. Battery 2×AA — swap before game.', loreNotes: "Recovered from a crash site; rumored to hold the 'Operation Chimera' flight path.", locationId: 'LOC-S7', mechanicIds: ['LIB-MECH-DECRYPT', 'LIB-MECH-COMMS'], sensorReqs: [{ sensorId: 'NFC-03', note: 'dock detects slate placement' }, { sensorId: 'BTN-11', note: 'cipher input during decryption' }], image: null, assignedTo: null },
-      'CHM-G-012': { id: 'CHM-G-012', templateId: 'LIB-ITM-003', name: 'Serum Vial', type: 'gadget', buildStatus: 'packed', availability: 'ready', description: 'A glowing vial required for the antidote ritual.', propNotes: 'Glow vial, UV-reactive fluid. 3 spares in the med crate.', loreNotes: '', locationId: 'LOC-MED', mechanicIds: ['LIB-MECH-REVIVE'], sensorReqs: [], image: null, assignedTo: null },
-      'CHM-A-002': { id: 'CHM-A-002', templateId: 'LIB-ITM-004', name: 'Old-school Key Card', type: 'artifact', buildStatus: 'packed', availability: 'ready', description: 'An embossed magstripe card that opens sector gates.', propNotes: 'Embossed magstripe card, weathered edges.', loreNotes: '', locationId: 'LOC-S8', mechanicIds: ['LIB-MECH-ACCESS'], sensorReqs: [{ sensorId: 'PRX-02', note: 'gate unlock check' }], image: null, assignedTo: null },
-      'CHM-G-005': { id: 'CHM-G-005', templateId: 'LIB-ITM-005', name: 'Comms Unit A', type: 'gadget', buildStatus: 'tested', availability: 'missing', description: 'Team radio tuned to the operation frequency.', propNotes: 'Repainted walkie, weathered. LAST SEEN: prop crate 2.', loreNotes: '', locationId: null, mechanicIds: ['LIB-MECH-COMMS'], sensorReqs: [], image: null, assignedTo: null },
-      'CHM-G-018': { id: 'CHM-G-018', templateId: 'LIB-ITM-006', name: 'Signal Beacon', type: 'gadget', buildStatus: 'build', availability: 'ready', description: 'Extraction call-in beacon for the finale.', propNotes: '3D-printed shell, ESP32 + LED ring. Needs field test.', loreNotes: '', locationId: 'LOC-S8', mechanicIds: [], sensorReqs: [{ sensorId: 'RF-01', note: 'GM console receiver' }], image: null, assignedTo: null },
-      'CHM-G-001': { id: 'CHM-G-001', templateId: 'LIB-ITM-007', name: 'UV Torch', type: 'gadget', buildStatus: 'packed', availability: 'ready', description: 'Reveals hidden ink markings.', propNotes: 'Consumer UV flashlight ×4, batteries fresh.', loreNotes: '', locationId: null, mechanicIds: ['LIB-MECH-UV'], sensorReqs: [], image: null, assignedTo: null },
+      'CHM-A-004': { id: 'CHM-A-004', templateId: 'LIB-ITM-001', name: 'Cipher-Key', type: 'key', buildStatus: 'tested', availability: 'ready', description: 'An ancient-looking brass key used for unlocking the central server room.', propNotes: 'Heavy brass key, detailed engravings. Spare taped inside GM binder p.12.', loreNotes: 'Rumored to be made from meteoritic iron.', locationId: 'LOC-S7', mechanicIds: ['LIB-MECH-LOCK'], sensorReqs: [{ sensorId: 'RFID-07', note: 'confirms pickup, fires key_obtained' }], image: null, assignedTo: null },
+      'CHM-A-007': { id: 'CHM-A-007', templateId: 'LIB-ITM-002', name: 'Encrypted Dataslate', type: 'electronics', buildStatus: 'build', availability: 'ready', description: 'A weathered military dataslate containing corrupted operational data. Needs to be decoded.', propNotes: 'Custom plastic + metal case, low-res OLED, four buttons. Battery 2×AA — swap before game.', loreNotes: "Recovered from a crash site; rumored to hold the 'Operation Chimera' flight path.", locationId: 'LOC-S7', mechanicIds: ['LIB-MECH-DECRYPT', 'LIB-MECH-COMMS'], sensorReqs: [{ sensorId: 'NFC-03', note: 'dock detects slate placement' }, { sensorId: 'BTN-11', note: 'cipher input during decryption' }], image: null, assignedTo: null },
+      'CHM-G-012': { id: 'CHM-G-012', templateId: 'LIB-ITM-003', name: 'Serum Vial', type: 'prop', buildStatus: 'packed', availability: 'ready', description: 'A glowing vial required for the antidote ritual.', propNotes: 'Glow vial, UV-reactive fluid. 3 spares in the med crate.', loreNotes: '', locationId: 'LOC-MED', mechanicIds: ['LIB-MECH-REVIVE'], sensorReqs: [], image: null, assignedTo: null },
+      'CHM-A-002': { id: 'CHM-A-002', templateId: 'LIB-ITM-004', name: 'Old-school Key Card', type: 'electronics', buildStatus: 'packed', availability: 'ready', description: 'An embossed magstripe card that opens sector gates.', propNotes: 'Embossed magstripe card, weathered edges.', loreNotes: '', locationId: 'LOC-S8', mechanicIds: ['LIB-MECH-ACCESS'], sensorReqs: [{ sensorId: 'PRX-02', note: 'gate unlock check' }], image: null, assignedTo: null },
+      'CHM-G-005': { id: 'CHM-G-005', templateId: 'LIB-ITM-005', name: 'Comms Unit A', type: 'electronics', buildStatus: 'tested', availability: 'missing', description: 'Team radio tuned to the operation frequency.', propNotes: 'Repainted walkie, weathered. LAST SEEN: prop crate 2.', loreNotes: '', locationId: null, mechanicIds: ['LIB-MECH-COMMS'], sensorReqs: [], image: null, assignedTo: null },
+      'CHM-G-018': { id: 'CHM-G-018', templateId: 'LIB-ITM-006', name: 'Signal Beacon', type: 'electronics', buildStatus: 'build', availability: 'ready', description: 'Extraction call-in beacon for the finale.', propNotes: '3D-printed shell, ESP32 + LED ring. Needs field test.', loreNotes: '', locationId: 'LOC-S8', mechanicIds: [], sensorReqs: [{ sensorId: 'RF-01', note: 'GM console receiver' }], image: null, assignedTo: null },
+      'CHM-G-001': { id: 'CHM-G-001', templateId: 'LIB-ITM-007', name: 'UV Torch', type: 'tool', buildStatus: 'packed', availability: 'ready', description: 'Reveals hidden ink markings.', propNotes: 'Consumer UV flashlight ×4, batteries fresh.', loreNotes: '', locationId: null, mechanicIds: ['LIB-MECH-UV'], sensorReqs: [], image: null, assignedTo: null },
       'CHM-C-009': { id: 'CHM-C-009', templateId: 'LIB-ITM-008', name: 'Medkit Prop', type: 'consumable', buildStatus: 'packed', availability: 'ready', description: 'Revive kit: bandage cards + ritual instructions.', propNotes: 'Surplus pouch, 12 bandage cards.', loreNotes: '', locationId: 'LOC-MED', mechanicIds: ['LIB-MECH-REVIVE'], sensorReqs: [], image: null, assignedTo: null },
     },
 

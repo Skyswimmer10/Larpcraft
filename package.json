@@ -6,9 +6,10 @@
   "description": "LARP Craft — live-action game builder & management tool (functional prototype)",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/build-image-previews.mjs && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "images:previews": "node scripts/build-image-previews.mjs"
   },
   "dependencies": {
     "html-to-image": "^1.11.13",
@@ -20,6 +21,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "jsdom": "^26.1.0",
+    "sharp": "^0.35.5",
     "vite": "^5.4.11",
     "vitest": "^2.1.8"
   }

@@ -1,3 +1,4 @@
+import { cleanInspectorInstructionDefaults } from '../lib/nodeInspectorHints.js';
 import { ENTITY_COLORS } from '../components/bits.jsx';
 import { MECHANIC_SUBNODE_TYPES, TASK_DETAIL_TYPES } from '../data/seed.js';
 import { genId } from '../data/csvSchemas.js';
@@ -83,7 +84,7 @@ export function buildMechanicsPaletteGroups(lib, {
   includePhysical = true,
   includeLocations = true,
 } = {}) {
-  const itemGroups = Object.values(lib.itemTypes || {}).filter(type => !['wearable', 'tool', 'status', 'clue', 'key'].includes(type.id)).map((type) => {
+  const itemGroups = Object.values(lib.itemTypes || {}).filter(type => !['wearable', 'tool', 'document', 'key'].includes(type.id)).map((type) => {
     const items = Object.values(lib.items || {}).filter((item) => item.type === type.id);
     return {
       id: `items:${type.id}`,
@@ -94,7 +95,7 @@ export function buildMechanicsPaletteGroups(lib, {
         label: item.name,
         blurb: item.description || item.propNotes || `${type.label} template`,
         color: type.color,
-        icon: type.id === 'artifact' ? 'flag' : type.id === 'consumable' ? 'pin' : 'swap',
+        icon: type.icon || 'box',
         kicker: item.id,
         dragPayload: payload('item', item.id),
         onClick: () => onAdd?.(payload('item', item.id)),
@@ -152,7 +153,7 @@ export function buildMechanicsPaletteGroups(lib, {
       hint: 'Define the player’s Goal, then choose BG Mechanics from the browser.',
       items: actionPrimitives.map((node) => ({
         id: payload('mech', node.id), label: node.mechKind === 'action' ? 'BG Mechanics' : node.name,
-        blurb: node.defaultBody || (node.mechKind === 'playerFacingInstruction' ? 'The exact instruction presented or read to players.' : ''),
+        blurb: node.description || node.defaultBody || (node.mechKind === 'playerFacingInstruction' ? 'The exact instruction presented or read to players.' : ''),
         color: node.color, icon: node.icon, kicker: node.mechKind,
         dragPayload: payload('mech', node.id), onClick: () => onAdd?.(payload('mech', node.id)),
       })),
@@ -359,7 +360,7 @@ export function mechanicsPayloadToNode(payloadText, lib, existingNodes = {}, x =
     } = p;
     return {
       ...base, primitiveId: p.id, kind: p.baseKind, mechKind: p.mechKind, title: p.name,
-      body: p.defaultBody || '', color: p.color ?? null, icon: p.icon, refs: p.refs ? JSON.parse(JSON.stringify(p.refs)) : {},
+      body: cleanInspectorInstructionDefaults({ ...p, body: p.defaultBody || '' }).body, color: p.color ?? null, icon: p.icon, refs: p.refs ? JSON.parse(JSON.stringify(p.refs)) : {},
       ...JSON.parse(JSON.stringify(extras)),
       sub: p.mechKind === 'taskTemplate' ? defaultTaskTemplateSubgraph()
         : p.mechKind === 'actionSequence' ? { nodes: {}, edges: [], frames: {} }
@@ -375,7 +376,7 @@ export function mechanicsPayloadToNode(payloadText, lib, existingNodes = {}, x =
     }
     return {
       ...base, primitiveId: sn.id, kind: 'mechanicSubnode', subnodeKind: sn.kind, title: sn.name,
-      body: sn.description || sn.purpose || '', color: sn.color ?? null, icon: sn.icon,
+      body: cleanInspectorInstructionDefaults({ ...sn, body: sn.description || '' }).body, image: sn.image ?? null, color: sn.color ?? null, icon: sn.icon,
       category: mechanicSubnodeCategory(sn),
       fields: JSON.parse(JSON.stringify(sn.fields || {})), attachesTo: [...(sn.attachesTo || ['*'])],
     };

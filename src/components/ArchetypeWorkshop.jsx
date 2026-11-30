@@ -55,15 +55,25 @@ function Mixer({ reference, row, answers, onPatch }) {
   </section>;
 }
 
-export default function ArchetypeWorkshop({ source, questions, answers, onPatch, title, onTitle, context, onContext, preview, onNarrativeChange, onRebuild, narrativeEdited, target, targetId, onTargetChange, possibleTargets = [], resuming, onClose, onBack, onSave, result, onDone }) {
+const canvasSections = [
+  { id: 'gift', label: 'Gift', fields: ['purpose', 'gift'] },
+  { id: 'pressure', label: 'Pressure', fields: ['pressure'] },
+  { id: 'scene', label: 'Scene', fields: ['when', 'say'] },
+];
+const coreFields = new Set(canvasSections.flatMap(section => section.fields));
+
+export default function ArchetypeWorkshop({ source, questions, answers, onPatch, title, onTitle, context, onContext, preview, onNarrativeChange, onRebuild, narrativeEdited, target, targetId, onTargetChange, possibleTargets = [], resuming, initialTab, onKeepDraft, onClose, onBack, onSave, result, onDone }) {
   const reference = storyArchetype(source);
-  const [tab, setTab] = useState('canvas');
+  const [tab, setTab] = useState(initialTab === 'mixer' && reference.blends.length ? 'mixer' : 'canvas');
   const [editingDescription, setEditingDescription] = useState(false);
   const dialog = useRef(null), body = useRef(null), canvasTab = useRef(null), mixerTab = useRef(null);
+  const keepDraft = useRef(onKeepDraft);
+  keepDraft.current = onKeepDraft;
   const id = useId();
   const blendQuestion = questions.find(row => row.archetypeField === 'blends');
   const hasMixer = !!reference.blends.length && !!blendQuestion;
   const fields = questions.filter(row => row.archetypeField !== 'blends');
+  const detailFields = fields.filter(row => !coreFields.has(row.archetypeField));
   const count = questions.filter(row => questionAnswer(row, answers)).length;
   const characters = possibleTargets.filter(node => node.kind === 'character');
   useEffect(() => {
@@ -72,27 +82,51 @@ export default function ArchetypeWorkshop({ source, questions, answers, onPatch,
     return () => { element.close(); previous?.focus?.(); };
   }, []);
   useEffect(() => { body.current?.scrollTo(0, 0); }, [tab]);
+  useEffect(() => {
+    if (result || !keepDraft.current) return;
+    const timer = setTimeout(() => keepDraft.current?.(tab), 500);
+    return () => clearTimeout(timer);
+  }, [tab, answers, title, context, targetId, preview, narrativeEdited, result]);
   const changeTab = next => { setTab(next); (next === 'canvas' ? canvasTab : mixerTab).current?.focus(); };
-  return createPortal(<dialog ref={dialog} className="arc-workshop" aria-labelledby={`${id}-title`} onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose(); }}>
-    <header className="arc-header"><div><small>Story wizard · Character</small><h2 id={`${id}-title`}>{reference.label}</h2></div><div className="arc-header-actions">{onBack && !resuming && <button type="button" className="btn small" onClick={onBack}>Change concept</button>}<button type="button" className="btn" onClick={onClose}>Close</button></div></header>
+  const leave = action => {
+    if (!result) keepDraft.current?.(tab);
+    action?.();
+  };
+  const renderField = row => <ArchetypeField key={row.key} row={row} answers={answers} onPatch={onPatch} reference={reference} />;
+  const jump = key => {
+    const section = document.getElementById(`${id}-${key}`);
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: 'start' });
+  };
+  return createPortal(<dialog ref={dialog} className="arc-workshop" aria-labelledby={`${id}-title`} onCancel={event => { event.preventDefault(); event.stopPropagation(); leave(onClose); }}>
+    <header className="arc-header"><div><small>Story wizard · Character</small><h2 id={`${id}-title`}>{reference.label}</h2></div><div className="arc-header-actions">{onBack && !resuming && <button type="button" className="btn small" onClick={() => leave(onBack)}>Change concept</button>}<button type="button" className="btn" onClick={() => leave(onClose)}>Close</button></div></header>
     {result ? <section className="arc-saved"><PrimIcon icon="tick" size={32} /><h3>Saved to {result.includeLibrary ? 'game and library' : 'game'}</h3><p>{result.existing ? 'The character’s saved contribution has been updated.' : 'Your character is on the narrative canvas.'}</p><button type="button" className="btn primary" onClick={onDone}>Done</button></section> : <>
       <div className="arc-identity"><label>Name this character<input className="field-input" aria-label="Name this character" autoFocus value={title} onChange={event => onTitle(event.target.value)} placeholder="Character name" /></label>
         {resuming ? <p>Editing the saved {reference.label} contribution{target?.title ? ` for ${target.title}` : ''}.</p> : <label>Save with<select className="field-input" aria-label="Character destination" value={targetId || ''} onChange={event => onTargetChange(event.target.value)}><option value="">A new character in this game</option>{characters.map(node => <option key={node.id} value={node.id}>{node.title || node.name}</option>)}</select></label>}
         <details className="arc-context"><summary>Situation or background{context ? ' · added' : ' · optional'}</summary><label>What is happening around this character?<textarea className="field-input" rows={3} value={context} onChange={event => onContext(event.target.value)} /></label></details>
       </div>
       <div className="arc-tabbar">{hasMixer ? <div role="tablist" aria-label="Character workshop views"><button ref={canvasTab} type="button" id={`${id}-canvas-tab`} role="tab" aria-selected={tab === 'canvas'} aria-controls={`${id}-canvas`} onClick={() => changeTab('canvas')} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) { event.preventDefault(); changeTab(event.key === 'Home' ? 'canvas' : 'mixer'); } }}><PrimIcon icon="user" size={16} />Character Canvas</button><button ref={mixerTab} type="button" id={`${id}-mixer-tab`} role="tab" aria-selected={tab === 'mixer'} aria-controls={`${id}-mixer`} onClick={() => changeTab('mixer')} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) { event.preventDefault(); changeTab(event.key === 'End' ? 'mixer' : 'canvas'); } }}><PrimIcon icon="layers" size={16} />Archetype Mixer</button></div> : <b>Character Canvas</b>}<small>{count} {count === 1 ? 'part' : 'parts'} recorded · all optional</small></div>
-      <div ref={body} className="arc-body">
+      <div ref={body} className="arc-body"><div className="arc-workspace">
+        <div className="arc-writing">
         <section id={`${id}-canvas`} {...(hasMixer ? { role: 'tabpanel', 'aria-labelledby': `${id}-canvas-tab` } : { 'aria-label': 'Character Canvas' })} hidden={tab !== 'canvas'}>
           <div className="arc-introduction"><div className="arc-symbol"><NarrativeSourceSymbol source={source} type="concept" /></div><ArchetypeReference reference={reference} compact /></div>
-          <div className="arc-canvas-fields">{fields.map(row => <ArchetypeField key={row.key} row={row} answers={answers} onPatch={onPatch} reference={reference} />)}</div>
+          <nav className="arc-writing-path" aria-label="Character writing sections">
+            {canvasSections.map(section => <button type="button" className="btn small" key={section.id} onClick={() => jump(section.id)}>{section.label}</button>)}
+            <button type="button" className="btn small arc-inline-preview" onClick={() => jump('description')}>Preview</button>
+          </nav>
+          {canvasSections.map(section => <section className="arc-writing-section" id={`${id}-${section.id}`} key={section.id} tabIndex={-1}>
+            <h3>{section.label}</h3><div className="arc-canvas-fields">{fields.filter(row => section.fields.includes(row.archetypeField)).map(renderField)}</div>
+          </section>)}
+          {detailFields.length > 0 && <details className="arc-attribution arc-secondary-fields"><summary>Shadow sides and more detail</summary><div className="arc-canvas-fields">{detailFields.map(renderField)}</div></details>}
         </section>
         {hasMixer && <section id={`${id}-mixer`} role="tabpanel" aria-labelledby={`${id}-mixer-tab`} hidden={tab !== 'mixer'}><Mixer reference={reference} row={blendQuestion} answers={answers} onPatch={onPatch} /></section>}
-        <section className="arc-live-description" aria-labelledby={`${id}-description`}><header><div><small>From your recorded answers</small><h3 id={`${id}-description`}>Live character description</h3></div><button type="button" className="btn small" aria-pressed={editingDescription} onClick={() => setEditingDescription(value => !value)}>{editingDescription ? 'Read description' : 'Edit description'}</button></header>
+        <details className="arc-attribution"><summary>About this reference</summary><p>{ARCHETYPE_ATTRIBUTION}</p><p>Reference PDF pages {reference.pages.join('–')}. Starting choices become character details only when you select or write them.</p></details>
+        </div>
+        <section className="arc-live-description" id={`${id}-description`} aria-labelledby={`${id}-description-title`} tabIndex={-1}><header><div><h3 id={`${id}-description-title`}>Live character description</h3></div><button type="button" className="btn small" aria-pressed={editingDescription} onClick={() => setEditingDescription(value => !value)}>{editingDescription ? 'Read description' : 'Edit description'}</button></header>
           {editingDescription ? <label className="arc-answer">Character description<textarea className="field-input" rows={8} value={preview} onChange={event => onNarrativeChange(event.target.value)} /></label> : <p className="arc-description-text" aria-live="polite">{count || narrativeEdited ? preview : 'Choose a starting point or write in any field. Only your recorded choices and writing become part of this character.'}</p>}
           {narrativeEdited && <p className="arc-description-note">Your edited description is kept as written. <button type="button" className="linkbtn" onClick={onRebuild}>Rebuild from answers</button></p>}
         </section>
-        <details className="arc-attribution"><summary>About this reference</summary><p>{ARCHETYPE_ATTRIBUTION}</p><p>Reference PDF pages {reference.pages.join('–')}. Starting choices become character details only when you select or write them.</p></details>
-      </div>
+      </div></div>
       <footer className="arc-footer"><small>{targetId ? `Saves this contribution with ${target?.title || 'the selected character'}.` : 'Creates a character in this game. Library saving is optional.'}</small><div><button type="button" className="btn" disabled={!title.trim() || (targetId && !target)} onClick={() => onSave(true)}>Save to library + game</button><button type="button" className="btn primary" disabled={!title.trim() || (targetId && !target)} onClick={() => onSave(false)}>Save to game</button></div></footer>
     </>}
   </dialog>, document.body);

@@ -1,5 +1,6 @@
 import React from 'react';
 import { useGame, useDispatch, useLibrary, useLibraryDispatch } from '../state/store.jsx';
+import { PrimIcon } from './bits.jsx';
 
 const TYPE_COLORS = ['#E0A23C', '#3EC6D6', '#E88F8F', '#43BF87', '#A87BF0', '#5CA8F5', '#E8D25C', '#F08CB4'];
 
@@ -25,7 +26,7 @@ export default function TypeChips({ value, onChange, totalLabel }) {
   const deleteType = (key) => {
     const remaining = Object.keys(lib.itemTypes).filter((k) => k !== key);
     if (!remaining.length) { window.alert('At least one item type must remain.'); return; }
-    const fallback = remaining[0];
+    const fallback = remaining.includes('prop') ? 'prop' : remaining[0];
     const usedGame = Object.values(proj.items).filter((i) => i.type === key);
     const usedLib = Object.values(lib.items).filter((i) => i.type === key);
     const parts = [];
@@ -42,20 +43,20 @@ export default function TypeChips({ value, onChange, totalLabel }) {
   };
 
   return (
-    <>
-      <button className={`chip${value === 'all' ? ' on' : ''}`}
-        style={value === 'all' ? { background: 'var(--c-item)' } : undefined}
+    <div className="prop-category-chips" aria-label="Physical item categories">
+      <button type="button" className={`chip prop-category-all${value === 'all' ? ' on' : ''}`} aria-pressed={value === 'all'}
         onClick={() => onChange('all')}>{totalLabel}</button>
       {Object.values(lib.itemTypes).map((t) => (
-        <span key={t.id} className={`chip cat${value === t.id ? ' on' : ''}`}
-          style={value === t.id ? { background: t.color } : undefined}
-          onClick={() => onChange(t.id)} role="button" tabIndex={0}>
-          {t.label}s
+        <span key={t.id} className={`chip cat prop-category${value === t.id ? ' on' : ''}`}
+          style={{ '--prop-accent': t.color }}>
+          <button type="button" className="prop-category-pick" aria-pressed={value === t.id} title={t.label} onClick={() => onChange(t.id)}>
+            <PrimIcon icon={t.icon || 'box'} size={13} /><span>{t.label}</span>
+          </button>
           <button className="x" title={`Delete type "${t.label}"`}
-            onClick={(e) => { e.stopPropagation(); deleteType(t.id); }}>×</button>
+            aria-label={`Delete category ${t.label}`} onClick={() => deleteType(t.id)}>×</button>
         </span>
       ))}
       <button className="chip addcat" onClick={addType}>+ New type</button>
-    </>
+    </div>
   );
 }

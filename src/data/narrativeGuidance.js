@@ -12,8 +12,24 @@ export const NARRATIVE_FOCUSES = {
   style: { label: 'Voice & presentation', result: 'Voice / presentation guide', category: 'styleConcept', hint: 'Tone, viewpoint, imagery, and how the story reaches players.' },
 };
 
-const profile = (best, useful, reason) => ({ best, useful, reason });
+// The complete registry above remains available for reading earlier saves.
+// Only these five purposes can be chosen or recommended for new work.
+export const AVAILABLE_NARRATIVE_FOCUSES = Object.fromEntries(Object.entries(NARRATIVE_FOCUSES).filter(([key]) => !['communication', 'learning', 'style'].includes(key)));
+const retiredPurposeFallbacks = { communication: 'scene', learning: 'scene', style: 'story' };
+export const availableNarrativeFocus = (focus, fallback = 'story') => AVAILABLE_NARRATIVE_FOCUSES[focus] ? focus : retiredPurposeFallbacks[focus] || fallback;
+export const narrativeFocusLabel = focus => AVAILABLE_NARRATIVE_FOCUSES[focus]?.label || 'Existing saved purpose';
+export const narrativePurposeOptions = current => [
+  ...Object.entries(AVAILABLE_NARRATIVE_FOCUSES).map(([value, info]) => ({ value, label: info.label })),
+  ...(current && NARRATIVE_FOCUSES[current] && !AVAILABLE_NARRATIVE_FOCUSES[current] ? [{ value: current, label: 'Existing saved purpose', disabled: true }] : []),
+];
+const profile = (best, useful, reason) => {
+  const activeBest = [...new Set(best.map(focus => availableNarrativeFocus(focus)))];
+  const activeUseful = [...new Set(useful.map(focus => availableNarrativeFocus(focus)))].filter(focus => !activeBest.includes(focus));
+  return { best: activeBest, useful: activeUseful, reason };
+};
 export const FRAMEWORK_GUIDANCE = {
+  wojakCharacterArchetypes: profile(['character'], [], 'Create a fictional character through a Wojak outlook, specific motives, coping habits, gifts and contradictions. Optionally branch into relationships.'),
+  wojakGroupRelationships: profile(['relationship'], ['story', 'character'], 'Develop dyads, triads and groups through contrasting worldviews, shared needs, friction and possible change.'),
   larpcraftGroupFoundations: profile(['relationship'], ['story', 'character'], 'Create a group, faction, band or institution through shared identity, membership, authority, bonds and possible tensions.'),
   fate: profile(['communication', 'scene'], ['relationship', 'style', 'character', 'story'], 'Shape an invitation, briefing, speech, or important reveal through attention, credibility, belonging, and feeling.'),
   kolbLearningCycle: profile(['learning'], ['scene', 'character', 'story'], 'Build an experience that leads to reflection, an idea, and a chance to try it. It is a learning cycle rather than a personality description.'),
@@ -69,7 +85,7 @@ export function narrativeGuidance(source, type) {
   const savedFocus = source?.narrativeFocus || source?.narrativeWizard?.focus;
   if (NARRATIVE_FOCUSES[savedFocus]) {
     const base = CATEGORY_GUIDANCE[source.category || source.conceptKind] || CATEGORY_GUIDANCE.storyConcept;
-    return profile([savedFocus], [...new Set([...base.best, ...base.useful])].filter(f => f !== savedFocus), `This saved version was developed for ${NARRATIVE_FOCUSES[savedFocus].label.toLowerCase()}. ${base.reason}`);
+    return profile([savedFocus], [...new Set([...base.best, ...base.useful])].filter(f => f !== savedFocus), `This saved version can support ${AVAILABLE_NARRATIVE_FOCUSES[availableNarrativeFocus(savedFocus)].label.toLowerCase()}. ${base.reason}`);
   }
   const archetype = storyArchetype(source);
   if (archetype) return profile(['character'], [], archetype.tagline);
@@ -84,7 +100,7 @@ export function defaultNarrativeFocus(source, type, target) {
   if (target?.kind === 'character') return 'character';
   if (target?.kind === 'group') return 'relationship';
   const targetFocus = target?.narrativeFocus || target?.narrativeWizard?.focus;
-  if (NARRATIVE_FOCUSES[targetFocus]) return targetFocus;
+  if (NARRATIVE_FOCUSES[targetFocus]) return availableNarrativeFocus(targetFocus);
   if (['storyBeat', 'event', 'storyLocation', 'item'].includes(target?.kind)) return 'scene';
   if (['quest', 'storyStructureContainer'].includes(target?.kind)) return 'story';
   return narrativeGuidance(source, type).best[0];

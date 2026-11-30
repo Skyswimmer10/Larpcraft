@@ -5,6 +5,9 @@ import { useAppearance } from './AppearanceContext.jsx';
 
 export default function NodePalette({
   title = 'NodeStructureBuilder',
+  label,
+  kindLabel = 'Nodes',
+  children,
   subtitle,
   search,
   onSearch,
@@ -52,8 +55,8 @@ export default function NodePalette({
 
   if (collapsed) {
     return (
-      <aside className="nodepal collapsed">
-        <button className="nodepal-toggle" onClick={() => setCollapsed(false)} title="Open node structure builder" aria-label="Open node structure builder">
+      <aside className="nodepal collapsed" aria-label={label}>
+        <button className="nodepal-toggle" onClick={() => setCollapsed(false)} title={label ? `Open ${label.toLowerCase()}` : 'Open node structure builder'} aria-label={label ? `Open ${label.toLowerCase()}` : 'Open node structure builder'}>
           <PrimIcon icon="layers" color="currentColor" size={15} />
         </button>
       </aside>
@@ -61,8 +64,8 @@ export default function NodePalette({
   }
 
   return (
-    <aside className="nodepal" style={refreshed ? { '--palette-width': `${paletteWidth}px` } : undefined}>
-      {refreshed && <div className="palette-resizer" role="separator" aria-label="Resize node palette" aria-orientation="vertical" tabIndex={0}
+    <aside className="nodepal" aria-label={label} style={refreshed ? { '--palette-width': `${paletteWidth}px` } : undefined}>
+      {refreshed && <div className="palette-resizer" role="separator" aria-label={label ? `Resize ${label.toLowerCase()}` : 'Resize node palette'} aria-orientation="vertical" tabIndex={0}
         aria-valuemin={240} aria-valuemax={420} aria-valuenow={paletteWidth}
         onKeyDown={event => { if (['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); setPaletteWidth(value => Math.max(240, Math.min(420, value + (event.key === 'ArrowRight' ? 20 : -20)))); } }}
         onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); event.currentTarget.dataset.startX = event.clientX; event.currentTarget.dataset.startWidth = paletteWidth; }}
@@ -70,13 +73,13 @@ export default function NodePalette({
         onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }} />}
       <div className="nodepal-head">
         <div>
-          <span className="nodepal-kind">Nodes</span>
+          <span className="nodepal-kind">{kindLabel}</span>
           <b>{refreshed ? title.replace('NodeStructureBuilder', 'Structure Builder') : title}</b>
           {subtitle && <small>{subtitle}</small>}
         </div>
         <div className="nodepal-actions">
           {headerAction}
-          <button className="nodepal-toggle" onClick={() => setCollapsed(true)} title="Collapse node structure builder" aria-label="Collapse node structure builder">
+          <button className="nodepal-toggle" onClick={() => setCollapsed(true)} title={label ? `Collapse ${label.toLowerCase()}` : 'Collapse node structure builder'} aria-label={label ? `Collapse ${label.toLowerCase()}` : 'Collapse node structure builder'}>
             <PrimIcon icon="layers" color="currentColor" size={15} />
           </button>
         </div>
@@ -115,6 +118,7 @@ export default function NodePalette({
         </div>
       )}
       <div className="nodepal-body" onScroll={() => setTooltip(null)}>
+        {children ?? <>
         {visibleGroups.map((group) => (
           <section className="nodepal-group" key={group.id}>
             {refreshed ? <button className="nodepal-label group-toggle" aria-expanded={!closedGroups[group.id] || Boolean(q)} onClick={() => setClosedGroups(value => ({ ...value, [group.id]: !value[group.id] }))}>{closedGroups[group.id] && !q ? '▸' : '▾'} {group.label}<span>{group.items.length}</span></button> : <div className="nodepal-label">{group.label}</div>}
@@ -155,6 +159,7 @@ export default function NodePalette({
         {visibleGroups.every((g) => g.items.length === 0) && (
           <div className="nodepal-empty">{q ? 'No matching nodes.' : emptyMessage}</div>
         )}
+        </>}
       </div>
       {footer && <div className="nodepal-footer">{footer}</div>}
       {refreshed && tooltip && createPortal(<div id={tooltipId} role="tooltip" className="palette-description-popup" style={{ left: tooltip.x, top: tooltip.y, maxHeight: `calc(100vh - ${tooltip.y + 12}px)` }} onMouseEnter={() => clearTimeout(tooltipTimer.current)} onMouseLeave={hideTooltip}><strong>{tooltip.label}</strong><p>{tooltip.blurb}</p></div>, document.body)}

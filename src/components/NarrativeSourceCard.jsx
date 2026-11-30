@@ -1,9 +1,10 @@
 import React from 'react';
 import NarrativeSourceSymbol from './NarrativeSourceSymbol.jsx';
-import { NARRATIVE_FOCUSES } from '../data/narrativeGuidance.js';
+import PolishedWizardBadge from './PolishedWizardBadge.jsx';
+import { AVAILABLE_NARRATIVE_FOCUSES } from '../data/narrativeGuidance.js';
 import { PrimIcon } from './bits.jsx';
 
-const focusNames = values => values.map(value => NARRATIVE_FOCUSES[value]?.label).filter(Boolean).join(' · ');
+const focusNames = values => values.map(value => AVAILABLE_NARRATIVE_FOCUSES[value]?.label).filter(Boolean).join(' · ');
 
 export default function NarrativeSourceCard({ item, fit, fitLabel, onChoose, onInformation, onInsert }) {
   const canWizard = item.canWizard ?? ['framework', 'concept'].includes(item.type);
@@ -12,7 +13,8 @@ export default function NarrativeSourceCard({ item, fit, fitLabel, onChoose, onI
     <div className={`nw-source nw-source-${item.type}`}>
       <small>{kindLabel}{fit && <em className={`nw-fit ${fit}`}>{fitLabel}</em>}</small>
       <div className="nw-source-art">{item.type === 'template' ? <PrimIcon icon={item.source.icon || 'layers'} size={64} /> : <NarrativeSourceSymbol source={item.source} type={item.type} />}</div>
-      <b>{item.label}</b><span>{item.guidance.reason}</span>
+      <b>{item.label}<PolishedWizardBadge source={item.source} type={item.type} /></b>
+      <span>{item.promise || item.guidance.reason}</span>
       <div className="nw-source-uses"><strong>Best for</strong> {focusNames(item.guidance.best)}{!!item.guidance.useful.length && <><br /><strong>Also useful</strong> {focusNames(item.guidance.useful)}</>}</div>
       <div className="nw-source-actions">
         {canWizard && <button type="button" className="btn primary nw-start-wizard" onClick={() => onChoose(item)}>Start wizard</button>}

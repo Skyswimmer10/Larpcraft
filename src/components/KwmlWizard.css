@@ -1,10 +1,12 @@
-.kw-wizard{width:min(1100px,97vw);max-width:97vw;height:92vh;max-height:92vh;display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;padding:0;border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--ink);overflow:hidden}
+.kw-wizard{width:calc(100vw - 24px);max-width:calc(100vw - 24px);height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;padding:0;border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--ink);overflow:hidden}
 .kw-wizard::backdrop{background:#0009;backdrop-filter:blur(4px)}
 .kw-wizard h2,.kw-wizard h3,.kw-wizard h4{margin:0;color:var(--ink)}
 .kw-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}
 .kw-header>div:last-child{display:flex;gap:7px;flex-wrap:wrap}
 .kw-header small{font-size:11px;color:var(--secondary)}
 .kw-header h2{font-size:20px;margin-top:4px}
+.kw-early-preview{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 13px;margin-bottom:16px;border-left:2px solid var(--secondary);background:var(--selected)}
+.kw-early-preview span{color:var(--muted)}
 .kw-progress{display:flex;gap:5px;padding:11px 17px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
 .kw-progress button{display:flex;align-items:center;gap:7px;font:inherit;font-size:11px;border:1px solid transparent;border-radius:7px;padding:7px 9px;background:transparent;color:var(--muted);cursor:pointer}
 .kw-progress button>span{color:var(--muted)}

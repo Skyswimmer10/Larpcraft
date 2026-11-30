@@ -6,6 +6,7 @@ const IDB_TIMEOUT_MS = 1800;
 const diskMode = import.meta.env.DEV;
 const storeNames = { 'larpcraft:library': 'library', 'larpcraft:activeProject': 'project' };
 const revisions = {}, pending = {}, diskTimers = {}, chains = {}, errors = {};
+const loading = new Map();
 const listeners = new Set();
 let status = diskMode ? 'Connecting to local files…' : 'Saved in this browser';
 export const subscribeStorageStatus = listener => { listeners.add(listener); return () => listeners.delete(listener); };
@@ -25,7 +26,7 @@ async function diskRequest(name, payload) {
   }
   return response.json();
 }
-export async function loadKey(key) {
+async function readKey(key) {
   if (!diskMode || !storeNames[key]) return loadBrowserKey(key);
   // Archive this browser's data BEFORE selecting the shared disk copy.
   const browser = await loadBrowserKey(key);
@@ -35,6 +36,10 @@ export async function loadKey(key) {
   publish();
   return record.state;
 }
+export function loadKey(key) {
+  if (!loading.has(key)) loading.set(key, readKey(key).finally(() => loading.delete(key)));
+  return loading.get(key);
+}
 function commit(key) {
   const state = pending[key];
   if (!state) return;
@@ -42,7 +47,10 @@ function commit(key) {
     try {
       const record = await diskRequest(storeNames[key], { state, revision: revisions[key] });
       revisions[key] = record.revision;
-      if (pending[key] === state) delete pending[key];
+      if (pending[key] === state) {
+        delete pending[key];
+        if (record.state) saveBrowserKeyDebounced(key, record.state);
+      }
       delete errors[key];
     } catch (error) {
       errors[key] = `Local save needs attention: ${error.message}`;

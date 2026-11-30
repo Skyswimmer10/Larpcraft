@@ -1,6 +1,8 @@
 export const MASTER_LIBRARY_COLLECTIONS = new Set([
   'research',
   'mechanicsSources',
+  'outdoorCategories',
+  'outdoorActions',
   'actionPatternMechanisms',
   'actionProbabilityMechanisms',
   'victoryConditionMechanisms',

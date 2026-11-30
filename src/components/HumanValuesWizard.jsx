@@ -4,7 +4,7 @@ import { useGame, useDispatch, useLibrary, useLibraryDispatch } from '../state/s
 import { locateGraph } from '../state/reducer.js';
 import { FRAMEWORK_TYPES } from '../data/seed.js';
 import { genId } from '../data/csvSchemas.js';
-import { NARRATIVE_FOCUSES } from '../data/narrativeGuidance.js';
+import { availableNarrativeFocus, narrativePurposeOptions } from '../data/narrativeGuidance.js';
 import { VALUES_STEPS, VALUES_PURPOSES, VALUES_COPY as C, VALUES_OPTIONS as O } from '../data/humanValuesWizard.js';
 import { createValuesDraft, valuesSteps, valuesInFocus, editValues, keepValuesAnswer, valuesSuggestions, addValuesRow, addCustomValue, valuesSummary, valuesOutput, valuesChecks, valuesFieldLabel, valuesStepFor, valuesImportText, importValuesModel, refreshValuesImports, valuesQuestions, valuesAnswers } from '../lib/humanValuesWizard.js';
 import { copyDraft, getPath, wizardScopeKey, wizardEntities, savedWizardModels, wizardSessionRecord } from '../lib/storyWizardCore.js';
@@ -12,6 +12,7 @@ import { createWizardNode, appendWizardResult, reviseWizardResult, wizardLibrary
 import { savedWizardSession } from '../lib/narrativeMemory.js';
 import { visibleCanvasPlacement } from './FlowCanvas.jsx';
 import { useStoryWizardDraft } from './useStoryWizardDraft.js';
+import FrameworkExampleButton, { useFrameworkExample } from './FrameworkExampleButton.jsx';
 import { ValuesText, ValuesSelect, ValuesToggle, ValueStateTrack, ValuesCustomEditor, ValuesStateEditor, ValuesRatings } from './HumanValuesControls.jsx';
 import './FateWizard.css';
 import './HumanValuesWizard.css';
@@ -20,11 +21,12 @@ function initialDraft(game, props) {
   const targetId = props.session?.targetId || props.initialTargetId || '';
   const draft = Object.values(game.valuesWizardDrafts || {}).filter(draft => draft.workspace?.scopeKey === wizardScopeKey(props.gameScope) && (draft.workspace?.targetId || '') === targetId && (!props.session || draft.workspace?.sessionId === props.session.record.sessionId)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
   if (draft?.schemaVersion > 1) throw new Error(C.unavailable);
-  return draft ? copyDraft(draft) : createValuesDraft({ record: props.session?.record, answers: props.session?.answers, preferences: game.valuesWizardPreferences, customLibrary: game.humanValuesLibrary, purpose: props.session?.record.focus || props.initialPurpose || game.valuesWizardPreferences?.lastPurpose || 'values', targetId, scope: props.gameScope });
+  return draft ? copyDraft(draft) : createValuesDraft({ record: props.session?.record, answers: props.session?.answers, preferences: game.valuesWizardPreferences, customLibrary: game.humanValuesLibrary, purpose: props.session?.record.focus || availableNarrativeFocus(props.initialPurpose || game.valuesWizardPreferences?.lastPurpose, 'values'), targetId, scope: props.gameScope });
 }
 export default function HumanValuesWizard(props) {
   const game = useGame();
-  const [initial] = useState(() => { try { return { draft: initialDraft(game, props) }; } catch (error) { return { error: error.message }; } });
+  const example = useFrameworkExample();
+  const [initial] = useState(() => { try { return { draft: example?.draft || initialDraft(game, props) }; } catch (error) { return { error: error.message }; } });
   return initial.error ? <ValuesUnavailable error={initial.error} onClose={props.onClose} /> : <ValuesEditor {...props} initial={initial.draft} />;
 }
 function ValuesUnavailable({ error, onClose }) {
@@ -33,9 +35,12 @@ function ValuesUnavailable({ error, onClose }) {
   return createPortal(<dialog ref={ref} className="narrative-wizard" onCancel={event => { event.preventDefault(); onClose(); }}><div className="nw-main"><p>{error}</p><button type="button" className="btn" onClick={onClose}>{C.close}</button></div></dialog>, document.body);
 }
 function ValuesEditor({ initial, session, sessions = [], onContinueSession, onClose, onBack, onSaved }) {
+  const example = useFrameworkExample();
+  const headingId = example ? 'values-example-title' : 'values-title';
   const game = useGame(), library = useLibrary(), dispatch = useDispatch(), libraryDispatch = useLibraryDispatch();
   const editor = useStoryWizardDraft(initial, dispatch, 'SAVE_VALUES_DRAFT'), { draft, transition } = editor;
   const [finished, setFinished] = useState(null), [draftKey, setDraftKey] = useState(''), [modelKey, setModelKey] = useState(''), [importKey, setImportKey] = useState('');
+  const [replacement, setReplacement] = useState(null);
   const dialog = useRef(null), main = useRef(null), busy = useRef(false);
   const advanced = draft.meta.depth === 'advanced', steps = valuesSteps(draft), step = steps.some(row => row.key === draft.lastStep) ? draft.lastStep : 'review';
   const preferences = game.valuesWizardPreferences || {}, scope = draft.workspace.scope || { coll: 'nodes' }, graph = locateGraph(game, scope), target = graph.nodes[draft.workspace.targetId];
@@ -52,6 +57,15 @@ function ValuesEditor({ initial, session, sessions = [], onContinueSession, onCl
     if (preference) dispatch({ type: 'SET_VALUES_PREFERENCES', preferences: { ...preferences, [preference]: value } });
   };
   const go = key => edit('lastStep', key);
+  const focusValue = (index, replaceIndex) => {
+    const value = draft.values[index];
+    transition(current => {
+      if (replaceIndex !== undefined) current = editValues(current, `values.${replaceIndex}.column`, 'watch');
+      return editValues(current, `values.${index}.column`, 'inPlay');
+    });
+    dispatch({ type: 'SET_VALUES_PREFERENCES', preferences: { ...preferences, usage: { ...preferences.usage, [value.id]: (preferences.usage?.[value.id] || 0) + 1 } } });
+    setReplacement(null);
+  };
   const next = () => go(steps[steps.findIndex(row => row.key === step) + 1]?.key || 'review');
   const close = () => { editor.persist(); onClose(); };
   const previous = () => { const index = steps.findIndex(row => row.key === step); index > 0 ? go(steps[index - 1].key) : close(); };
@@ -75,7 +89,7 @@ function ValuesEditor({ initial, session, sessions = [], onContinueSession, onCl
     editor.replace(next);
   };
   const save = includeLibrary => {
-    if (busy.current || !draft.title.trim() || (draft.workspace.targetId && !target)) return;
+    if (example || busy.current || !draft.title.trim() || (draft.workspace.targetId && !target)) return;
     const id = record?.resultId || genId(graph.nodes, `${game.meta.prefix}-N-`);
     let node = createWizardNode({ source: FRAMEWORK_TYPES.humanValues, type: 'framework', title: draft.title, context: draft.context, focus: draft.meta.purpose, questions: valuesQuestions(draft), answers: valuesAnswers(draft), valuesDraft: draft, id, position: visibleCanvasPlacement({ x: 100, y: 100 }), characterTemplate: game.meta.characterCardTemplate });
     if (record?.sessionId) node.narrativeWizard.sessionId = record.sessionId;
@@ -85,8 +99,8 @@ function ValuesEditor({ initial, session, sessions = [], onContinueSession, onCl
     if (includeLibrary) { const coll = node.kind === 'character' ? 'narrative' : 'concepts'; libraryDispatch({ type: 'ADD_ENTITY', ...wizardLibraryRecord(node, genId(library[coll] || {}, coll === 'narrative' ? 'LIB-NAR-' : 'LIB-CPT-N')) }); }
     setFinished({ id: node.id, library: includeLibrary });
   };
-  return createPortal(<dialog ref={dialog} className="narrative-wizard fate-wizard human-values-wizard" aria-labelledby="values-title" onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }} onBlurCapture={editor.endGroup} onKeyDown={event => { if (!(event.ctrlKey || event.metaKey)) return; if (event.key === 'Enter' && !finished) { event.preventDefault(); event.stopPropagation(); next(); } if (event.key.toLowerCase() === 'z') { event.preventDefault(); event.stopPropagation(); event.shiftKey ? editor.redo() : editor.undo(); } }}>
-    <div className="nw-shell"><header className="nw-header"><div><small>{C.title}</small><h2 id="values-title">{finished ? C.saved : VALUES_STEPS.find(row => row.key === step).name}</h2></div><div className="fw-header-actions">{!finished && <><fieldset className="fw-mode"><legend>{C.depth}</legend>{['simple', 'advanced'].map(depth => <label key={depth} className={draft.meta.depth === depth ? 'selected' : ''}><input type="radio" name="values-depth" checked={draft.meta.depth === depth} onChange={() => edit('meta.depth', depth)} />{C[depth]}</label>)}</fieldset><button type="button" className="btn" aria-label={C.undo} disabled={!editor.canUndo} onClick={editor.undo}>↶</button><button type="button" className="btn" aria-label={C.redo} disabled={!editor.canRedo} onClick={editor.redo}>↷</button></>}<button type="button" className="btn" onClick={close}>{C.close}</button></div></header>
+  return createPortal(<dialog ref={dialog} className="narrative-wizard fate-wizard human-values-wizard" aria-labelledby={headingId} onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }} onBlurCapture={editor.endGroup} onKeyDown={event => { if (!(event.ctrlKey || event.metaKey)) return; if (event.key === 'Enter' && !finished) { event.preventDefault(); event.stopPropagation(); next(); } if (event.key.toLowerCase() === 'z') { event.preventDefault(); event.stopPropagation(); event.shiftKey ? editor.redo() : editor.undo(); } }}>
+    <div className="nw-shell"><header className="nw-header"><div><small>{C.title}</small><h2 id={headingId}>{finished ? C.saved : VALUES_STEPS.find(row => row.key === step).name}</h2></div><div className="fw-header-actions">{!finished && <><fieldset className="fw-mode"><legend>{C.depth}</legend>{['simple', 'advanced'].map(depth => <label key={depth} className={draft.meta.depth === depth ? 'selected' : ''}><input type="radio" name={headingId + '-depth'} checked={draft.meta.depth === depth} onChange={() => edit('meta.depth', depth)} />{C[depth]}</label>)}</fieldset><button type="button" className="btn" aria-label={C.undo} disabled={!editor.canUndo} onClick={editor.undo}>↶</button><button type="button" className="btn" aria-label={C.redo} disabled={!editor.canRedo} onClick={editor.redo}>↷</button><FrameworkExampleButton sourceId="humanValues" focus={draft.meta.purpose} /></>}<button type="button" className="btn" onClick={close}>{C.close}</button></div></header>
       {!finished && <nav className="fw-stepper hv-stepper" aria-label="Human Values steps">{steps.map((row, index) => <button type="button" key={row.key} aria-current={step === row.key ? 'step' : undefined} onClick={() => go(row.key)}><b>{index + 1}</b><span>{row.name}</span></button>)}</nav>}
       <div className="fw-body"><aside className="fw-context"><b>{C.contextRail}</b><p>{advanced ? C.advancedHelp : C.simpleHelp}</p>{draft.setup.stakeholders.map(person => <details key={person.key}><summary>{entities.find(entity => entity.key === person.key)?.name || C.missingEntity}</summary><p>{entities.find(entity => entity.key === person.key)?.description}</p></details>)}{active.map(value => <button type="button" className="hv-pinned" key={value.id} onClick={() => go('shifts')}><b>{value.label}</b><span>{value.from || C.unset} → {value.to || C.unset}</span></button>)}{steps.map(row => <div className={`fw-context-card${row.key === step ? ' current' : ''}`} key={row.key}><button type="button" onClick={() => go(row.key)}><b>{row.name}{draft.locks[row.key] ? ' · 🔒' : ''}</b><span>{valuesSummary(draft, row.key) || C.previewEmpty}</span></button></div>)}<small role="status">{editor.kept ? C.kept : C.keeping}</small></aside>
         <main className="nw-main fw-main hv-main" ref={main} tabIndex={-1}>
@@ -96,7 +110,7 @@ function ValuesEditor({ initial, session, sessions = [], onContinueSession, onCl
             <fieldset className="hv-content" disabled={locked}><legend>{VALUES_STEPS.find(row => row.key === step).name}</legend>
               {step === 'setup' && <>
                 {sessions.length > 1 && <ValuesSelect label={C.savedWizard} value={sessions.findIndex(item => item.record.sourceId === session?.record.sourceId && (item.record.sessionId ? item.record.sessionId === session?.record.sessionId : item.record.title === session?.record.title))} options={sessions.map((item, value) => ({ value, label: `${item.record.sourceLabel} — ${item.record.title}` }))} onChange={value => { if (value !== '') { editor.persist(); onContinueSession(value); } }} />}
-                {text(C.name, 'title', 1)}{select(C.purpose, 'meta.purpose', Object.entries(NARRATIVE_FOCUSES).map(([value, info]) => ({ value, label: info.label })), !!record)}{text(C.context, 'context')}{text(C.event, 'setup.event')}{select(C.eventType, 'setup.eventType', O.eventType)}
+                {text(C.name, 'title', 1)}{select(C.purpose, 'meta.purpose', narrativePurposeOptions(draft.meta.purpose), !!record)}{text(C.context, 'context')}{text(C.event, 'setup.event')}{select(C.eventType, 'setup.eventType', O.eventType)}
                 <ValuesSelect label={C.destination} value={target ? JSON.stringify([scope.coll || 'nodes', ...(scope.parentPath || (scope.parentId ? [scope.parentId] : [])), target.id]) : ''} disabled={!!record} options={[{ value: '', label: C.newResult }, ...entities.filter(entity => ['nodes', 'masterNodes'].includes(entity.ref.coll)).map(entity => ({ value: entity.key, label: `${entity.name} · ${entity.type}` }))]} onChange={value => { const entity = entities.find(row => row.key === value); edit('workspace', entity ? { ...draft.workspace, targetId: entity.ref.path.at(-1), scope: { coll: entity.ref.coll, parentPath: entity.ref.path.slice(0, -1) }, scopeKey: wizardScopeKey({ coll: entity.ref.coll, parentPath: entity.ref.path.slice(0, -1) }), sessionId: null, sourceTitle: null } : { ...draft.workspace, targetId: '', sessionId: null, sourceTitle: null }); }} />
                 <details><summary>{C.drafts}</summary><ValuesSelect label={C.drafts} value={draftKey} options={Object.values(game.valuesWizardDrafts || {}).filter(row => row.id !== draft.id && row.schemaVersion === 1).map(row => ({ value: row.id, label: row.title || C.previewEmpty }))} onChange={setDraftKey} /><button type="button" className="btn" disabled={!draftKey} onClick={() => { const kept = game.valuesWizardDrafts[draftKey]; if (kept?.schemaVersion === 1) editor.replace(copyDraft(kept)); }}>{C.drafts}</button><button type="button" className="btn" onClick={() => fresh()}>{C.fresh}</button><p>{C.draftHelp}</p></details>
                 {models.length > 0 && <details><summary>{C.copy}</summary><ValuesSelect label={C.copy} value={modelKey} options={models.map(row => ({ value: row.key, label: `${row.entity.name} · ${row.record.title}` }))} onChange={setModelKey} /><button type="button" className="btn" disabled={!modelKey} onClick={() => fresh(models.find(row => row.key === modelKey))}>{C.copyAction}</button></details>}
@@ -109,7 +123,21 @@ function ValuesEditor({ initial, session, sessions = [], onContinueSession, onCl
                 <details><summary>{C.preferences}</summary><button type="button" className="btn" onClick={() => dispatch({ type: 'SET_VALUES_PREFERENCES', preferences: {} })}>{C.clearPreferences}</button></details><button type="button" className="linkbtn" onClick={() => { editor.persist(); onBack(); }}>{C.chooseSource}</button>
               </>}
               {step === 'values' && <>
-                <h3>{VALUES_PURPOSES[draft.meta.purpose][0]}</h3><p>{C.limit}</p><div className="hv-library">{draft.values.map((value, index) => <section className={`hv-library-card ${value.column}`} key={value.id}><b>{value.label}</b><small>{value.states.join(' · ')}</small><p>{value.description}</p><ValuesSelect label={`${value.label}: ${C.category}`} value={value.column} options={[{ value: 'inPlay', label: C.inPlay }, { value: 'watch', label: C.watch }, { value: 'irrelevant', label: C.irrelevant }].filter(row => row.value !== 'inPlay' || value.column === 'inPlay' || active.length < 3)} onChange={next => { edit(`values.${index}.column`, next); if (next === 'inPlay') dispatch({ type: 'SET_VALUES_PREFERENCES', preferences: { ...preferences, usage: { ...preferences.usage, [value.id]: (preferences.usage?.[value.id] || 0) + 1 } } }); }} /></section>)}</div><p>{C.laterHelp}</p>
+                <h3>{VALUES_PURPOSES[draft.meta.purpose][0]}</h3>
+                <div className="hv-focus-summary"><strong role="status">{active.length} of 3 values in focus</strong>{!!active.length && <ul aria-label="Values in focus">{active.map(value => <li key={value.id}>{value.label}</li>)}</ul>}</div>
+                <p>{active.length >= 3 ? 'Choose another value to replace one in focus.' : C.limit}</p>
+                <div className="hv-library">{draft.values.map((value, index) => <section className={`hv-library-card ${value.column}`} key={value.id}>
+                  <b>{value.label}</b><small>{value.states.join(' · ')}</small><p>{value.description}</p>
+                  <div className="hv-value-actions">
+                    {value.column === 'inPlay' ? <button type="button" className="btn" aria-label={`Move ${value.label} out of focus`} onClick={() => { edit(`values.${index}.column`, 'watch'); setReplacement(null); }}>Move to later</button>
+                      : <button type="button" className="btn" aria-label={`Focus on ${value.label}`} onClick={() => active.length < 3 ? focusValue(index) : setReplacement(replacement === index ? null : index)}>{active.length < 3 ? 'Put in focus' : 'Replace a value'}</button>}
+                    {advanced && value.column !== 'inPlay' && <button type="button" className="linkbtn" onClick={() => edit(`values.${index}.column`, value.column === 'irrelevant' ? 'watch' : 'irrelevant')}>{value.column === 'irrelevant' ? C.watch : C.irrelevant}</button>}
+                  </div>
+                  {replacement === index && active.length >= 3 && value.column !== 'inPlay' && <fieldset className="hv-replace">
+                    <legend>Make room for {value.label}</legend>
+                    {active.map(previous => <button key={previous.id} type="button" className="btn" onClick={() => focusValue(index, draft.values.findIndex(item => item.id === previous.id))}>Replace {previous.label}</button>)}
+                  </fieldset>}
+                </section>)}</div><p>{C.laterHelp}</p>
                 <details><summary>{C.suggestions}</summary><p>{C.suggestHelp}</p>{valuesSuggestions(draft).map(row => <div className="hv-suggestion" key={row.id}><b>{row.label}</b><button type="button" className="btn" onClick={() => transition(current => editValues(current, row.path, row.proposed, { source: 'suggested', dependencies: ['meta.purpose'] }))}>{C.accept}</button></div>)}</details>
                 <ValuesCustomEditor onAdd={definition => { transition(current => addCustomValue(current, definition)); dispatch({ type: 'ADD_HUMAN_VALUE', definition }); }} />
               </>}
@@ -130,7 +158,7 @@ function ValuesEditor({ initial, session, sessions = [], onContinueSession, onCl
             <details className="fw-inline-preview"><summary>{C.preview}</summary><p>{output || C.previewEmpty}</p></details>
           </>}
         </main>{!finished && <aside className="fw-live-preview"><small>{C.preview}</small><p>{output || C.previewEmpty}</p>{active.map(value => <div className="hv-pinned" key={value.id}><b>{value.label}</b><span>{value.from || C.unset} → {value.to || C.unset}</span></div>)}</aside>}
-      </div>{!finished && <footer className="nw-footer"><button type="button" className="btn" onClick={previous}>{C.back}</button><span>{editor.kept ? C.kept : C.keeping}</span>{step === 'review' ? <><button type="button" className="btn" disabled={!draft.title.trim() || locked || (draft.workspace.targetId && !target)} onClick={() => save(false)}>{C.saveGame}</button><button type="button" className="btn primary" disabled={!draft.title.trim() || locked || (draft.workspace.targetId && !target)} onClick={() => save(true)}>{C.saveLibrary}</button></> : <><button type="button" className="btn" onClick={() => go('review')}>{C.reviewNow}</button><button type="button" className="btn primary" onClick={next}>{C.next}</button></>}</footer>}
+      </div>{!finished && <footer className="nw-footer"><button type="button" className="btn" onClick={previous}>{C.back}</button><span>{example ? 'Example · temporary' : editor.kept ? C.kept : C.keeping}</span>{step === 'review' ? <><button type="button" className="btn" disabled={!!example || !draft.title.trim() || locked || (draft.workspace.targetId && !target)} onClick={() => save(false)}>{C.saveGame}</button><button type="button" className="btn primary" disabled={!!example || !draft.title.trim() || locked || (draft.workspace.targetId && !target)} onClick={() => save(true)}>{C.saveLibrary}</button></> : <><button type="button" className="btn" onClick={() => go('review')}>{C.reviewNow}</button><button type="button" className="btn primary" onClick={next}>{C.next}</button></>}</footer>}
     </div>
   </dialog>, document.body);
 }

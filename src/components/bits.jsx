@@ -1,4 +1,6 @@
 import React from 'react';
+import { DEFAULT_ITEM_TYPES } from '../lib/itemTaxonomy.js';
+import { preparedImageSource } from '../lib/imagePreviews.js';
 
 export const ENTITY_COLORS = {
   story: '#5CA8F5', narrative: '#5CA8F5',
@@ -14,6 +16,7 @@ export const ENTITY_COLORS = {
   // Narrative Weaver base nodes + concept containers.
   storyBeat: '#5CA8F5', event: '#5CA8F5', character: '#E0A23C', storyLocation: '#43BF87', quest: '#A87BF0', concept: '#E8D25C', framework: '#E8D25C',
   group: '#73CCB2',
+  ...Object.fromEntries(Object.values(DEFAULT_ITEM_TYPES).filter(type => type.id !== 'prop').map(type => [type.id, type.color])),
 };
 
 export const AVAILABILITY = {
@@ -46,6 +49,25 @@ export function SectionLabel({ children }) {
 
 // Designated icons for Narrative Primitives.
 const PRIM_PATHS = {
+  water: <><path d="M12 2c-2 4-7 8-7 12a7 7 0 0014 0c0-4-5-8-7-12zM8 14a4 4 0 004 4"/></>,
+  'blind-guidance': <><path d="M3 9c3-5 15-5 18 0l-2 6H5L3 9zM3 10L1 7M21 10l2-3M8 11h2M14 11h2"/><path d="M7 19c3 2 7 2 10 0"/></>,
+  'voice-guidance': <><path d="M3 4h11v9H8l-4 4v-4H3zM7 7h4M7 10h2M18 5c4 3 4 7 0 10M17 8c1 1 1 3 0 4"/><path d="M4 21h16M17 18l3 3-3 2"/></>,
+  'shout-guidance': <><path d="M3 9h5l9-5v15l-9-5H3V9zM7 14l2 7h3l-2-6M20 8l3-2M20 12h3M20 16l3 2"/></>,
+  'rope-polygon': <><path d="M12 4L3 20h18L12 4z"/><circle cx="12" cy="3" r="2"/><circle cx="3" cy="21" r="2"/><circle cx="21" cy="21" r="2"/><path d="M8 12h8" strokeDasharray="2 2"/></>,
+  'sound-match': <><path d="M2 10v4M5 7v10M8 4v16M16 4v16M19 7v10M22 10v4M10 9h4M10 15h4"/></>,
+  'split-sense': <><path d="M1 6s4-6 8-2c1 1 2 2 2 2s-4 6-8 2L1 6z"/><circle cx="6" cy="6" r="1.5"/><path d="M13 5h7M17 2l3 3-3 3M7 20v-6a1 1 0 012 0v2-6a1 1 0 012 0v5-6a1 1 0 012 0v6-4a1 1 0 012 0v5l2-2 2 1-4 6H9l-4-4 1-1 1 1"/></>,
+  'touch-code': <><path d="M8 21l-5-6 2-2 3 3V6a1.5 1.5 0 013 0v6-3a1.5 1.5 0 013 0v3-2a1.5 1.5 0 013 0v3-1a1.5 1.5 0 013 0v4l-3 5H8zM3 7V4h3M17 3h4v4"/><circle cx="5" cy="8" r=".5"/></>,
+  footprints: <><ellipse cx="7" cy="7" rx="3" ry="5" transform="rotate(-20 7 7)"/><ellipse cx="17" cy="15" rx="3" ry="5" transform="rotate(20 17 15)"/><path d="M6 15l2-1M16 5l2 1"/></>,
+  info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></>,
+  radar: <><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l7-7"/><circle cx="12" cy="12" r="1"/></>,
+  move: <path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/>,
+  label: <path d="M4 5V3h16v2M12 3v18M8 21h8"/>,
+  'map-zone': <><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8 8h8v8H8z" strokeDasharray="2 2"/></>,
+  'movement-arrow': <path d="M3 21L21 3M10 3h11v11"/>,
+  'map-notes': <><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></>,
+  save: <><path d="M4 3h13l4 4v14H3V3h1zM7 3v6h10V3M7 21v-8h10v8M14 5v2"/></>,
+  shirt: <path d="M8 3l4 2 4-2 6 5-4 4-2-2v11H8V10l-2 2-4-4 6-5z" />,
+  coin: <><circle cx="12" cy="12" r="9"/><path d="M15 8h-4a2 2 0 000 4h2a2 2 0 010 4H9M12 6v12"/></>,
   arrival: <><path d="M13 3h7v18h-7M3 12h12M10 7l5 5-5 5"/><path d="M17 12h.1"/></>,
   departure: <><path d="M10 3H3v18h7M9 12h12M16 7l5 5-5 5"/><path d="M6 12h.1"/></>,
   delivery: <><path d="M9 3l11 5v11H9L4 16V6l5-3zM9 8h11M9 8v11M4 6l5 2M14 6v5"/><path d="M1 11h4M1 14h4"/></>,
@@ -131,7 +153,7 @@ export function BuildFlow({ value, onChange }) {
         const cls = idx < cur ? 'done' : idx === cur ? 'now' : '';
         return (
           <button key={step} className={cls} onClick={() => onChange?.(step)} title={`Set build status: ${step}`}>
-            {step}
+            {step === 'build' ? 'Built' : step}
           </button>
         );
       })}
@@ -141,7 +163,8 @@ export function BuildFlow({ value, onChange }) {
 
 // Placeholder art when an item/location has no uploaded image yet.
 export function Placeholder({ type, big }) {
-  const color = ENTITY_COLORS[type] || '#8B92A6';
+  const color = DEFAULT_ITEM_TYPES[type]?.color || ENTITY_COLORS[type] || '#8B92A6';
+  if (DEFAULT_ITEM_TYPES[type]) return <div className={`ph${big ? ' big' : ''}`} style={{ color }}><PrimIcon icon={DEFAULT_ITEM_TYPES[type].icon} size={48} /></div>;
   return (
     <div className={`ph${big ? ' big' : ''}`} style={{ color }}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -165,6 +188,6 @@ export function Thumb({ image, type, big }) {
       </div>
     );
   }
-  if (image?.dataUrl) return <img className={`thumb-img${big ? ' big' : ''}`} src={image.dataUrl} alt="" />;
+  if (image?.dataUrl) return <img className={`thumb-img${big ? ' big' : ''}`} src={preparedImageSource(image.dataUrl, big ? 960 : 480) || image.dataUrl} alt="" loading="lazy" decoding="async" />;
   return <Placeholder type={type} big={big} />;
 }

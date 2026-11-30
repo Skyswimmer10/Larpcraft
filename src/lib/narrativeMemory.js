@@ -1,5 +1,6 @@
 import { FRAMEWORK_TYPES } from '../data/seed.js';
 import { GROUP_FOUNDATIONS_ID } from './groupFoundations.js';
+import { WOJAK_CHARACTER_ID, WOJAK_GROUP_ID } from '../data/wojak.js';
 
 const text = value => typeof value === 'string' ? value.trim() : '';
 
@@ -59,8 +60,10 @@ export function questionMemory({ source, type, questions, answers, active, roles
     guidance = `Build this step from ${previousPhase.name}, which you have already described. What carries forward, and what changes at ${phase?.name}?`;
   } else if (source?.layout === 'languageSpectrum' && earlier.length) {
     guidance = 'Try this language pattern in the conversation you already described. It can clarify the same exchange or reveal another misunderstanding within it.';
-  } else if (source?.layout === 'profileDomains' && previousPhase) {
+  } else if (source?.layout === 'mmpi2Wizard' && previousPhase) {
     guidance = `You have described ${previousPhase.name}. Show how this next aspect appears in the same fictional person, including any differences between situations.`;
+  } else if ([WOJAK_CHARACTER_ID, WOJAK_GROUP_ID].includes(source?.id) && earlier.length) {
+    guidance = 'Build on the outlooks, needs and contradictions already recorded. Keep each person’s perspective distinct and future changes conditional.';
   } else if (source?.id === GROUP_FOUNDATIONS_ID && earlier.length) {
     guidance = 'Use the group identity and earlier answers below as context for membership, authority and bonds. These are optional lenses; do not infer fixed behaviour from belonging.';
   } else if (type === 'concept' && earlier.length) {

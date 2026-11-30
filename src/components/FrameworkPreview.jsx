@@ -30,17 +30,17 @@ function JourneyDiagram({ framework }) {
 
 function FrameworkDesign({ fw, className }) {
   const layout = fw.layout || 'fate';
-  if (layout === 'groupFoundations') return <div className={`framework-design ${className}`} style={{ '--framework-accent': fw.color }}><div className="framework-design-caption"><span>Optional lenses for group creation</span><b>{fw.phases.length}</b></div><div className="framework-stages">{fw.phases.map(phase => <div className="framework-stage" key={phase.key}><div><strong>{phase.name}</strong><small>{phase.short}</small></div></div>)}</div></div>;
+  if (['groupFoundations', 'wojak'].includes(layout)) return <div className={`framework-design ${className}`} style={{ '--framework-accent': fw.color }}><div className="framework-design-caption"><span>{layout === 'wojak' ? fw.narrativeFocus === 'character' ? 'Character outlooks · optional depth' : 'Contrasting worldviews · group patterns' : 'Optional lenses for group creation'}</span><b>{fw.phases.length}</b></div><div className="framework-stages">{fw.phases.map(phase => <div className="framework-stage" key={phase.key}><div><strong>{phase.name}</strong><small>{phase.short}</small></div></div>)}</div></div>;
   if (layout === 'preferenceSpectra') return <div className={`framework-design ${className}`} style={{ '--framework-accent': fw.color }}><PreferenceSpectra framework={fw} /></div>;
   if (layout === 'languageSpectrum') return <div className={`framework-design ${className}`} style={{ '--framework-accent': fw.color }}><LanguageSpectrum framework={fw} /></div>;
-  if (layout === 'profileDomains') return <div className={`framework-design framework-profile ${className}`} style={{ '--framework-accent': fw.color }}>
-    <div className="framework-design-caption"><span>Person · nine dimensions</span><b>9</b></div>
-    <div className="profile-root">CHARACTER PROFILE<small>Multiple dimensions · no single type</small></div>
+  if (layout === 'mmpi2Wizard') return <div className={`framework-design framework-profile ${className}`} style={{ '--framework-accent': fw.color }}>
+    <div className="framework-design-caption"><span>Two paths · ten dimensions</span><b>10</b></div>
+    <div className="profile-root">CHARACTER WIZARD<small>Seven steps · Public face & inner truth</small></div>
     <div className="profile-branches">{fw.phases.map(phase => <div className="profile-branch" key={phase.key}>
-      <span className="framework-stage-index">{phase.key}</span><div><strong>{phase.name}</strong><small>{phase.children.join(' · ')}</small></div>
+      <span className="framework-stage-index">{phase.key}</span><div><strong>{phase.name}</strong><small>{phase.flavour ? 'Adds individual flavour' : 'Shapes the main pattern'}</small></div>
     </div>)}</div>
     <div className="profile-levels">{fw.levels.map(level => <span key={level}>{level}</span>)}</div>
-    <p className="profile-note">Describe each subdomain independently. Writing reference · no clinical scores.</p>
+    <p className="profile-note">39 profiles · 7 masks · stress, relationships & arc levers. Fiction only.</p>
   </div>;
   return <div className={`framework-design framework-${layout} ${className}`} style={{ '--framework-accent': fw.color }} aria-label={`${fw.label} framework`}>
     <div className="framework-design-caption"><span>{layout === 'values' ? 'Opposing values' : layout === 'archetypes' ? (fw.phases.some(phase => phase.childActiveShadow) ? 'Adult · child · shadow' : 'Strengths · shadow tensions') : layout === 'decisionPath' ? 'From question to recipe' : layout === 'fate' ? 'Four lenses for engagement' : 'Follow the numbered stages'}</span><b>{fw.phases.length}</b></div>

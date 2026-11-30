@@ -1,3 +1,5 @@
+import { cleanInspectorInstructionDefaults } from '../lib/nodeInspectorHints.js';
+import { copyItemClassification } from '../lib/itemTaxonomy.js';
 import { remapCharacterInputs } from '../lib/characterProfile.js';
 import { detachStoryBeatLinks, isStoryBeat } from '../lib/storyBeat.js';
 // The Library → Active Project import bridge.
@@ -47,6 +49,7 @@ export function importItem(lib, proj, templateId) {
   const item = {
     id, templateId: t.id,
     name: t.name, type: t.type, description: t.description,
+    ...copyItemClassification(t),
     propNotes: t.propNotes, loreNotes: t.loreNotes,
     origin: t.origin || '', persistsAcrossTasks: !!t.persistsAcrossTasks,
     mechanicIds: [...(t.mechanicIds || [])],
@@ -62,8 +65,8 @@ export function importLocation(lib, proj, templateId) {
   if (!t) return null;
   const id = genId(proj.locations, `${proj.meta.prefix}-LOC-`);
   const location = {
-    id, templateId: t.id, name: t.name, zone: '',
-    notes: t.notes, safety: t.safety, image: t.image ?? null, schematic: null, sensorIds: [],
+    id, templateId: t.id, name: t.name, category: t.category || '', zone: '',
+    notes: t.notes, safety: t.safety, image: t.image ?? null, schematic: t.schematic ? { ...t.schematic } : null, sensorIds: [],
     mapKind: 'schematic', osm: { lat: 56.9496, lon: 24.1052, zoom: 16 }, markers: [], arrows: [],
   };
   return { locations: { [id]: location }, createdId: id };
@@ -215,7 +218,7 @@ export function importMechPrimitive(lib, proj, primitiveId, x = 100, y = 100) {
   const id = genId(proj.nodes, `${proj.meta.prefix}-N-`);
   const node = {
     id, primitiveId: p.id, kind: p.baseKind, title: p.name,
-    x: Math.round(x), y: Math.round(y), body: p.defaultBody || '', color: null,
+    x: Math.round(x), y: Math.round(y), body: cleanInspectorInstructionDefaults({ ...p, body: p.defaultBody || '' }).body, color: null,
     locationId: null, itemId: null, mechanicIds: [], sensorIds: [],
   };
   return { nodes: { [id]: node }, createdId: id };
@@ -282,6 +285,6 @@ export function mechPrimitiveToStructNode(primitive, structNodes, x, y) {
   return {
     ...JSON.parse(JSON.stringify(extras)),
     id, primitiveId: primitive.id, kind: primitive.baseKind, mechKind: primitive.mechKind, title: primitive.name,
-    x: Math.round(x), y: Math.round(y), body: primitive.defaultBody || '', color: primitive.color ?? null,
+    x: Math.round(x), y: Math.round(y), body: cleanInspectorInstructionDefaults({ ...primitive, body: primitive.defaultBody || '' }).body, color: primitive.color ?? null,
   };
 }

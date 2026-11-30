@@ -1,3 +1,5 @@
+import { cleanInspectorInstructionDefaults } from '../lib/nodeInspectorHints.js';
+import { DEFAULT_ITEM_TYPES, physicalItemType } from '../lib/itemTaxonomy.js';
 // Per-section CSV schemas: how each collection flattens to rows (export) and
 // how a row becomes an entity again (import). Import merges by id — an
 // existing id updates that record, a new id creates one. `blank(id)` supplies
@@ -5,7 +7,7 @@
 // Fields that can't survive a spreadsheet (images, live assignments) are
 // omitted from CSV and preserved on update.
 
-const ITEM_TYPES = ['artifact', 'gadget', 'consumable', 'key', 'clue', 'status', 'tool', 'wearable'];
+const ITEM_TYPES = Object.keys(DEFAULT_ITEM_TYPES);
 const BUILD = ['concept', 'design', 'build', 'tested', 'packed'];
 const AVAIL = ['ready', 'in-use', 'deployed', 'missing'];
 const NODE_KINDS = ['story', 'storyBeat', 'location', 'objective', 'enemy', 'mechanic', 'sensor', 'beat', 'reveal', 'branch', 'fact', 'converge', 'timed', 'recovery', 'event', 'character', 'storyLocation', 'item', 'quest', 'concept'];
@@ -40,7 +42,7 @@ export function genId(existing, prefix) {
 
 const list = (v) => (v ? v.split(';').map((x) => x.trim()).filter(Boolean) : []);
 const joinNames = (values) => values.filter(Boolean).join('; ');
-const itemTypeLabel = (s, id) => s.itemTypes?.[id]?.label || id || '';
+const itemTypeLabel = (s, id) => s.itemTypes?.[id]?.label || DEFAULT_ITEM_TYPES[id]?.label || id || '';
 const sensorLabel = (s, id) => {
   const sensor = s.sensors?.[id];
   return sensor ? `${sensor.label || sensor.kind || id} (${id})` : id;
@@ -101,12 +103,16 @@ const pickEnum = (v, allowed, fallback, warn, what) => {
 export const CSV_SCHEMAS = {
   items: {
     filename: 'items.csv',
-    headers: ['id', 'name', 'type', 'typeName', 'buildStatus', 'availability', 'assignedTo', 'description', 'propNotes', 'origin', 'loreNotes', 'persistsAcrossTasks', 'locationId', 'locationName', 'mechanicIds', 'mechanicNames', 'sensorReqs', 'sensorReqNames'],
+    headers: ['id', 'name', 'type', 'typeName', 'code', 'physicalDetails', 'mechanicalActionRefs', 'interaction_type', 'currencyKind', 'currencyOrigin', 'currencyName', 'currencyDenomination', 'buildStatus', 'availability', 'assignedTo', 'description', 'propNotes', 'origin', 'loreNotes', 'persistsAcrossTasks', 'locationId', 'locationName', 'mechanicIds', 'mechanicNames', 'sensorReqs', 'sensorReqNames'],
     newId: (s) => genId(s.items, 'CHM-N-'),
-    blank: (id) => ({ id, templateId: null, name: 'New item', type: 'gadget', buildStatus: 'concept', availability: 'ready', description: '', propNotes: '', origin: '', loreNotes: '', persistsAcrossTasks: false, locationId: null, mechanicIds: [], sensorReqs: [], image: null, assignedTo: null }),
+    blank: (id) => ({ id, templateId: null, name: 'New item', type: 'prop', code: '', physicalDetails: {}, mechanicalActionRefs: [], interaction_type: '', currency: {}, buildStatus: 'concept', availability: 'ready', description: '', propNotes: '', origin: '', loreNotes: '', persistsAcrossTasks: false, locationId: null, mechanicIds: [], sensorReqs: [], image: null, assignedTo: null }),
     toRows: (s) => Object.values(s.items).map((i) => ({
       ...i,
       typeName: itemTypeLabel(s, i.type),
+      code: i.code || '', physicalDetails: JSON.stringify(i.physicalDetails || {}), mechanicalActionRefs: JSON.stringify(i.mechanicalActionRefs || []),
+      interaction_type: i.interaction_type || '',
+      currencyKind: i.currency?.kind || '', currencyOrigin: i.currency?.origin || '',
+      currencyName: i.currency?.name || '', currencyDenomination: i.currency?.denomination || '',
       assignedTo: playerOrTeamLabel(s, i.assignedTo),
       locationId: i.locationId ?? '',
       locationName: i.locationId ? (s.locations?.[i.locationId]?.name || i.locationId) : '',
@@ -120,10 +126,11 @@ export const CSV_SCHEMAS = {
     })),
     fromRow: (row, s, warn) => {
       const typeKeys = s.itemTypes ? Object.keys(s.itemTypes) : ITEM_TYPES;
-      const typeFallback = typeKeys.includes('gadget') ? 'gadget' : typeKeys[0];
+      const typeFallback = typeKeys.includes('prop') ? 'prop' : typeKeys[0];
+      const importedType = typeKeys.includes(row.type) ? row.type : physicalItemType(row);
       const p = {
         name: row.name || 'Unnamed item',
-        type: pickEnum(row.type, typeKeys, typeFallback, warn, 'type'),
+        type: pickEnum(importedType, typeKeys, typeFallback, warn, 'type'),
         buildStatus: pickEnum(row.buildStatus, BUILD, 'concept', warn, 'buildStatus'),
         availability: pickEnum(row.availability, AVAIL, 'ready', warn, 'availability'),
         description: row.description ?? '',
@@ -132,6 +139,26 @@ export const CSV_SCHEMAS = {
         loreNotes: row.loreNotes ?? '',
         persistsAcrossTasks: String(row.persistsAcrossTasks || '').toLowerCase() === 'true' || row.persistsAcrossTasks === '1' || String(row.persistsAcrossTasks || '').toLowerCase() === 'yes',
       };
+      if (Object.hasOwn(row, 'code')) p.code = row.code || '';
+      for (const field of ['physicalDetails', 'mechanicalActionRefs']) {
+        if (!Object.hasOwn(row, field)) continue;
+        try {
+          const value = JSON.parse(row[field] || (field === 'physicalDetails' ? '{}' : '[]'));
+          const valid = field === 'physicalDetails' ? value && typeof value === 'object' && !Array.isArray(value) : Array.isArray(value) && value.every(ref => ref && typeof ref.key === 'string' && typeof ref.id === 'string');
+          if (!valid) throw Error('Invalid metadata');
+          p[field] = value;
+        } catch { warn('invalid ' + field + '; existing details were kept'); }
+      }
+      if (Object.hasOwn(row, 'interaction_type')) p.interaction_type = pickEnum(row.interaction_type, ['active', 'passive'], '', warn, 'interaction');
+      const currencyFields = { currencyKind: 'kind', currencyOrigin: 'origin', currencyName: 'name', currencyDenomination: 'denomination' };
+      if (Object.keys(currencyFields).some(key => Object.hasOwn(row, key))) {
+        p.currency = { ...(s.items?.[row.id]?.currency || {}) };
+        for (const [column, field] of Object.entries(currencyFields)) {
+          if (!Object.hasOwn(row, column)) continue;
+          const allowed = field === 'kind' ? ['in-game', 'real'] : field === 'origin' ? ['local', 'foreign'] : null;
+          p.currency[field] = allowed ? pickEnum(row[column], allowed, '', warn, column) : row[column] || '';
+        }
+      }
       p.locationId = row.locationId && s.locations[row.locationId] ? row.locationId : (row.locationId && warn(`unknown location "${row.locationId}"`), null);
       p.mechanicIds = list(row.mechanicIds).filter((m) => s.mechanics[m] || (warn(`unknown mechanic "${m}"`), false));
       p.sensorReqs = list(row.sensorReqs).map((entry) => {
@@ -147,19 +174,21 @@ export const CSV_SCHEMAS = {
 
   locations: {
     filename: 'locations.csv',
-    headers: ['id', 'name', 'zone', 'notes', 'safety', 'sensorIds', 'sensorNames'],
+    headers: ['id', 'name', 'category', 'description', 'sensorIds', 'sensorNames'],
     newId: (s) => genId(s.locations, 'LOC-N-'),
-    blank: (id) => ({ id, templateId: null, name: 'New location', zone: '', notes: '', safety: '', image: null, sensorIds: [], schematic: null, mapKind: 'schematic', osm: { lat: 56.9496, lon: 24.1052, zoom: 16 }, markers: [], arrows: [] }),
+    blank: (id) => ({ id, templateId: null, name: 'New location', category: '', zone: '', notes: '', safety: '', image: null, sensorIds: [], schematic: null, mapKind: 'schematic', osm: { lat: 56.9496, lon: 24.1052, zoom: 16 }, markers: [], arrows: [] }),
     toRows: (s) => Object.values(s.locations).map((l) => ({
       ...l,
+      description: l.notes || '',
       sensorIds: l.sensorIds.join(';'),
       sensorNames: joinNames((l.sensorIds || []).map((id) => sensorLabel(s, id))),
     })),
     fromRow: (row, s, warn) => ({
       name: row.name || 'Unnamed location',
-      zone: row.zone ?? '',
-      notes: row.notes ?? '',
-      safety: row.safety ?? '',
+      ...(Object.hasOwn(row, 'category') ? { category: row.category || '' } : {}),
+      notes: row.description ?? row.notes ?? '',
+      ...(Object.hasOwn(row, 'zone') ? { zone: row.zone || '' } : {}),
+      ...(Object.hasOwn(row, 'safety') ? { safety: row.safety || '' } : {}),
       sensorIds: list(row.sensorIds).filter((x) => s.sensors[x] || (warn(`unknown sensor "${x}"`), false)),
     }),
   },
@@ -223,7 +252,7 @@ export const CSV_SCHEMAS = {
     headers: ['id', 'kind', 'kindName', 'title', 'teamId', 'teamName', 'x', 'y', 'color', 'body', 'storyBeat', 'storyLinks', 'itemId', 'itemName', 'locationId', 'locationName', 'mechanicIds', 'mechanicNames', 'sensorIds', 'sensorNames', 'connectsTo', 'connectsToTitles'],
     newId: (s) => genId(s.nodes, 'N-'),
     blank: (id) => ({ id, kind: 'story', title: 'New story beat', x: 80, y: 80, body: '', color: null, image: null, locationId: null, itemId: null, mechanicIds: [], sensorIds: [] }),
-    toRows: (s) => Object.values(s.nodes).map((n) => ({
+    toRows: (s) => Object.values(s.nodes).map(node => cleanInspectorInstructionDefaults(node)).map((n) => ({
       ...n,
       storyBeat: n.storyBeat ? JSON.stringify(n.storyBeat) : '',
       storyLinks: JSON.stringify((s.edges || []).filter(edge => edge.from === n.id && edge.storyLink).map(({ to,label,storyLink,fromSide,toSide }) => ({ to,label,storyLink,fromSide,toSide }))),
@@ -265,7 +294,7 @@ export const CSV_SCHEMAS = {
     headers: ['id', 'kind', 'kindName', 'title', 'x', 'y', 'color', 'description', 'primitiveId', 'mechKind', 'physicalKind', 'subnodeKind', 'estimatedMinutes', 'minPlayers', 'maxPlayers', 'connectsTo', 'connectsToTitles'],
     newId: (s) => genId(s.taskNodes || {}, 'TSK-N-'),
     blank: (id) => ({ id, kind: 'task', title: 'New mechanics task', x: 80, y: 80, body: '', color: null, primitiveId: null, sub: { nodes: {}, edges: [], frames: {}, numberMarkers: {}, titleMarkers: {} } }),
-    toRows: (s) => Object.values(s.taskNodes || {}).map((n) => ({
+    toRows: (s) => Object.values(s.taskNodes || {}).map(node => cleanInspectorInstructionDefaults(node)).map((n) => ({
       id: n.id,
       kind: n.kind || '',
       kindName: TASK_NODE_KIND_LABELS[n.kind] || n.mechKind || n.physicalKind || n.kind || '',

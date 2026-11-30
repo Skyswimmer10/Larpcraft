@@ -4,6 +4,7 @@ import { buildNarrativeLinkInsertion } from './narrativeLinks.js';
 import { genId } from '../data/csvSchemas.js';
 import { SUBNODE_BLANK } from '../data/seed.js';
 import { GROUP_FOUNDATIONS_ID } from './groupFoundations.js';
+import { conceptCardCopy } from '../data/conceptWorkshops.js';
 
 // One reference catalogue; developed products remain in Created Content.
 export function storyWizardSources(library, { includeSubnodes = true } = {}) {
@@ -19,12 +20,15 @@ export function storyWizardSources(library, { includeSubnodes = true } = {}) {
     const { coll, id, record: source } = payload;
     const type = coll === 'frameworks' ? 'framework' : coll === 'concepts' ? 'concept' : coll === 'stories' ? 'structure' : 'template';
     const canWizard = type === 'framework' || type === 'concept';
+    const copy = type === 'concept' ? conceptCardCopy(source) : {};
+    const guidance = canWizard ? narrativeGuidance(source, type) : {
+      best: [type === 'structure' ? 'story' : 'scene'], useful: [type === 'structure' ? 'scene' : 'story'],
+      reason: source.description || source.body || (type === 'structure' ? 'Add this reusable story structure and develop its nodes on the canvas.' : 'Add this supporting template to the canvas.'),
+    };
     return { key: `${type}:${id}`, type, source, payload, canWizard,
-      label: source.label || source.name || source.title || id,
-      guidance: canWizard ? narrativeGuidance(source, type) : {
-        best: [type === 'structure' ? 'story' : 'scene'], useful: [type === 'structure' ? 'scene' : 'story'],
-        reason: source.description || source.body || (type === 'structure' ? 'Add this reusable story structure and develop its nodes on the canvas.' : 'Add this supporting template to the canvas.'),
-      },
+      label: copy.label || source.label || source.name || source.title || id,
+      promise: copy.promise,
+      guidance: copy.reason ? { ...guidance, reason: copy.reason } : guidance,
     };
   });
 }

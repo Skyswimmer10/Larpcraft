@@ -10,6 +10,7 @@ export const MECHANISM_COLLECTIONS = {
   areaControl: 'areaControlMechanisms',
   setCollection: 'setCollectionMechanisms',
   cardMechanism: 'cardMechanisms',
+  outdoor: 'outdoorActions',
 };
 
 export const mechanismCollectionForKind = (kind) => MECHANISM_COLLECTIONS[kind];
@@ -25,7 +26,7 @@ export function mechanismDraftFromNode(library, node) {
   const source = appliedMechanismRecord(library, node);
   if (!source) return null;
   const draft = { ...source, kind: node.mechanismKind || 'pattern', label: node.title ?? source.label, description: node.body ?? source.description };
-  for (const key of ['image', 'imageScale', 'imagePositionX', 'imagePositionY', 'color', 'icon', 'advantages', 'effects', 'variations', 'emotionalSpike', 'playerActions', 'gameRules', 'successCondition']) {
+  for (const key of ['image', 'imageScale', 'imagePositionX', 'imagePositionY', 'color', 'icon', 'advantages', 'effects', 'variations', 'emotionalSpike', 'playerActions', 'gameRules', 'successCondition', 'props', 'setup', 'people', 'tests', 'difficulty', 'safety', 'games', 'sourceLabel', 'sourceLinks', 'source', 'categoryId']) {
     if (node[key] !== undefined) draft[key] = node[key];
   }
   return draft;

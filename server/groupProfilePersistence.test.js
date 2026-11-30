@@ -22,7 +22,7 @@ describe('group profile disk persistence', () => {
       const facts = { kind: 'Institution', size: 'Several hundred', purpose: 'Maintain the roads', institution: true,
         members: [{ id: 'member', name: 'Mira', role: 'Mediator', loyalty: 'Council', ref: { coll: 'nodes', path: ['C'] } }] };
       const group = createGroupResult({ id: 'G', title: 'Lantern Guild', facts, answers: { mandate: 'Keep trade routes open.', succession: 'The council elects a master.', 'pressures:choice': 'Resource shortages' } });
-      group.image = { dataUrl: 'data:image/png;base64,guild', name: 'guild.png', type: 'image/png' };
+      group.image = { dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6r8AAAAASUVORK5CYII=', name: 'guild.png', type: 'image/png' };
       group.characterProfile.manualDescription = 'Protected description of the guild.';
       group.body = group.description = 'Protected description of the guild.';
       const project = { ...makeEmptyProject(), nodes: { G: group, C: { id: 'C', kind: 'character', title: 'Mira' } }, groupWizardDrafts: { draft: { id: 'draft', schemaVersion: 1, title: 'A second group', facts, answers: { bonds: 'Shared promises.' }, step: 'power' } } };
@@ -32,7 +32,11 @@ describe('group profile disk persistence', () => {
       expect(reopened.nodes.G.groupFacts).toEqual(group.groupFacts);
       expect(reopened.nodes.G.body).toBe('Protected description of the guild.');
       expect(reopened.nodes.G.sub).toEqual(group.sub);
-      expect(reopened.nodes.G.image).toEqual(group.image);
+      const savedImage = reopened.nodes.G.image;
+      expect(savedImage).toEqual({ ...group.image, dataUrl: expect.stringMatching(/^\/api\/local-assets\/[a-f0-9]{64}\.png$/) });
+      const portrait = await fetch(new URL(savedImage.dataUrl, url));
+      expect(portrait.status).toBe(200);
+      expect(Buffer.from(await portrait.arrayBuffer())).toEqual(Buffer.from(group.image.dataUrl.split(',')[1], 'base64'));
       expect(reopened.groupWizardDrafts.draft.answers.bonds).toBe('Shared promises.');
       const session = savedWizardSession(reopened.nodes.G, {});
       expect(session.type).toBe('framework');
@@ -41,7 +45,7 @@ describe('group profile disk persistence', () => {
       expect(edited.body).toBe('Protected description of the guild.');
       expect(edited.characterProfile.generated).toContain('Protect caravans only during winter.');
       expect(groupExport(edited, true)).toContain('How are leaders appointed or replaced?');
-      expect(JSON.parse(await fs.readFile(path.join(directory, 'project.json'), 'utf8')).nodes.G).toEqual(project.nodes.G);
+      expect(JSON.parse(await fs.readFile(path.join(directory, 'project.json'), 'utf8')).nodes.G).toEqual({ ...project.nodes.G, image: savedImage });
     } finally {
       await new Promise(resolve => server.close(resolve));
       const resolved = path.resolve(directory);

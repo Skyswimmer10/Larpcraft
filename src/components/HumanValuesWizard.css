@@ -14,6 +14,11 @@
 .hv-library-card > small { display: block; margin-top: 7px; line-height: 1.6; color: #9acfc3; font-size: 11px; }
 .hv-library-card .nw-field { margin-bottom: 0; font-size: 11px; }
 .hv-library-card p { font-size: 11px; }
+.hv-focus-summary, .hv-focus-summary ul, .hv-value-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hv-focus-summary ul { list-style: none; padding: 0; margin: 0; }
+.hv-focus-summary li { border: 1px solid var(--line); border-radius: 100px; padding: 3px 9px; }
+.hv-replace { min-width: 0; border: 0; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 7px; }
+.hv-replace legend { margin-bottom: 5px; }
 .hv-value, .hv-row { min-width: 0; border: 1px solid #68d7c044; background: #68d7c004; padding: 20px; margin: 16px 0 28px; border-radius: 10px; }
 .hv-value > header { margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .hv-value > header h3 { margin: 0 0 6px; color: #83dfca; }

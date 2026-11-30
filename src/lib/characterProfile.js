@@ -14,6 +14,7 @@ import { generatedDescriptionParagraphs, editDescriptionParagraphs, syncDescript
 import { conversationText } from './conversations.js';
 import { characterAttributesText } from './characterAttributes.js';
 import { characterMediaText } from './research.js';
+import { WOJAK_CHARACTER_ID, WOJAK_GROUP_ID, wojakCharacterSummary, wojakGroupSummary } from '../data/wojak.js';
 
 export const isProfileNode = node => ['character', 'group'].includes(node?.kind);
 
@@ -62,6 +63,8 @@ function currentRecord(node, record) {
   }
   if (JSON.stringify(answers) === JSON.stringify(record.answers)) return record;
   const next = { ...record, answers };
+  if (record.sourceId === WOJAK_CHARACTER_ID) next.summary = wojakCharacterSummary({ title: record.title, answers });
+  if (record.sourceId === WOJAK_GROUP_ID) next.summary = wojakGroupSummary({ title: record.title, answers });
   if (record.fateDraft) { next.fateDraft = createFateDraft({ record, answers, id: record.fateDraft.id }); next.summary = fateOutput(next.fateDraft); }
   if (record.kolbDraft) { next.kolbDraft = createKolbDraft({ record, answers, id: record.kolbDraft.id }); next.summary = kolbOutput(next.kolbDraft); }
   if (record.valuesDraft) { next.valuesDraft = createValuesDraft({ record, answers, id: record.valuesDraft.id }); next.summary = valuesOutput(next.valuesDraft); }

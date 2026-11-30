@@ -16,6 +16,11 @@ import { storyArchetype } from '../data/storyArchetypes.js';
 import { archetypeConceptQuestions, archetypeSummary } from './archetypeConcept.js';
 import { KWML_ID } from '../data/kwml.js';
 import { kwmlSaveAnswers, kwmlSummary } from './kwmlWizard.js';
+import { WOJAK_CHARACTER_ID, WOJAK_GROUP_ID, wojakCharacterSummary, wojakGroupSummary } from '../data/wojak.js';
+import { MMPI2_ID } from '../data/mmpi2Framework.js';
+import { mmpi2Summary } from './mmpi2Wizard.js';
+import { frameworkWorkshopOutline } from './frameworkWorkshop.js';
+import { conceptCardCopy } from '../data/conceptWorkshops.js';
 
 const clone = value => JSON.parse(JSON.stringify(value));
 const text = value => typeof value === 'string' ? value.trim() : '';
@@ -26,7 +31,11 @@ export { frameworkQuestions } from './frameworkQuestions.js';
 export function narrativeSources(library) {
   return [
     ...Object.values(FRAMEWORK_TYPES).map(source => ({ key: `framework:${source.id}`, type: 'framework', source, label: source.label, guidance: narrativeGuidance(source, 'framework') })),
-    ...Object.values(library?.concepts || {}).filter(source => source.id !== GROUP_FOUNDATIONS_ID).map(source => ({ key: `concept:${source.id}`, type: 'concept', source, label: source.name || source.title || 'Untitled concept', guidance: narrativeGuidance(source, 'concept') })),
+    ...Object.values(library?.concepts || {}).filter(source => source.id !== GROUP_FOUNDATIONS_ID).map(source => {
+      const copy = conceptCardCopy(source);
+      const guidance = narrativeGuidance(source, 'concept');
+      return { key: `concept:${source.id}`, type: 'concept', source, label: copy.label || source.name || source.title || 'Untitled concept', promise: copy.promise, guidance: copy.reason ? { ...guidance, reason: copy.reason } : guidance };
+    }),
   ];
 }
 
@@ -116,6 +125,10 @@ function questionnaireSummary({ source, type, title, context, roles = [], questi
 }
 
 export function wizardSummary(options) {
+  if (options.questions?.some(row => row.workshopSection)) return frameworkWorkshopOutline(options);
+  if (options.source?.id === MMPI2_ID && options.mmpi2Draft) return mmpi2Summary(options.mmpi2Draft);
+  if (options.source?.id === WOJAK_CHARACTER_ID) return wojakCharacterSummary(options);
+  if (options.source?.id === WOJAK_GROUP_ID) return wojakGroupSummary(options);
   if (options.type === 'framework' && options.source?.id === KWML_ID && options.focus === 'character') return kwmlSummary(options);
   if (options.type === 'concept' && options.focus === 'character' && storyArchetype(options.source)) return archetypeSummary(options);
   if (options.type === 'concept' && isDragonConcept(options.source) && options.questions?.some(row => row.dragonField)) return dragonSummary(options.answers, options.questions);
@@ -128,12 +141,14 @@ export function wizardSummary(options) {
   return questionnaireSummary(options);
 }
 
-export function createWizardNode({ source, type, title, context = '', roles = [], questions, answers, output, focus, id, position = {}, characterTemplate, narrativeText, fateDraft, kolbDraft, valuesDraft }) {
+export function createWizardNode({ source, type, title, context = '', roles = [], questions, answers, output, focus, id, position = {}, characterTemplate, narrativeText, fateDraft, kolbDraft, valuesDraft, mmpi2Draft }) {
   const actualFocus = focus || (output === 'character' ? 'character' : defaultNarrativeFocus(source, type));
   const isCharacter = actualFocus === 'character';
   if (type === 'framework' && source.id === KWML_ID && isCharacter) answers = kwmlSaveAnswers(answers);
-  const summary = wizardSummary({ source, type, title, context, roles, questions, answers, focus: actualFocus, narrativeText, fateDraft, kolbDraft, valuesDraft });
+  const summary = wizardSummary({ source, type, title, context, roles, questions, answers, focus: actualFocus, narrativeText, fateDraft, kolbDraft, valuesDraft, mmpi2Draft });
   const record = { version: 2, resultId: id, sessionId: `${id}:wizard`, summary, focus: actualFocus, sourceType: type, sourceId: source.id, sourceLabel: source.label || source.name || source.title, title, context, roles: clone(roles), answers: clone(answers), questions: clone(questions) };
+  if (source.id === MMPI2_ID && mmpi2Draft) { record.mmpi2Draft = clone(mmpi2Draft); record.summaryFormat = 'mmpi2-prose'; }
+  if ([WOJAK_CHARACTER_ID, WOJAK_GROUP_ID].includes(source.id)) record.summaryFormat = 'wojak-prose';
   if (type === 'concept') record.sourceSnapshot = clone({ id: source.id, name: source.name || source.title, category: source.category || source.conceptKind, description: source.description || source.body || '', questions: source.questions || [], conceptQuestions: source.conceptQuestions || [], ...sourceGraph(source) });
   if (type === 'concept' && isDragonConcept(source) && questions.some(row => row.dragonField)) { record.summaryFormat = 'dragon-prose'; record.sourceSnapshot.dragonWorkshop = 1; }
   if (type === 'concept' && isCharacter && storyArchetype(source)) {

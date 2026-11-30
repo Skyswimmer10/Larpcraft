@@ -1,3 +1,4 @@
+import { locationCategoryLabel } from '../lib/physicalLocations.js';
 import React, { useState } from 'react';
 import { useGame, useDispatch } from '../state/store.jsx';
 import { Thumb } from '../components/bits.jsx';
@@ -57,7 +58,7 @@ export default function Locations({ selection, onSelect }) {
               <div className="thumb"><Thumb image={l.image} type="location" /></div>
               <figcaption>
                 <b>{l.name}</b>
-                <span className="tag" style={{ color: 'var(--c-location)' }}>{l.zone || 'unzoned'} · {l.mapKind === 'osm' ? 'street map' : 'schematic'}</span>
+                <span className="tag" style={{ color: 'var(--c-location)' }}>{locationCategoryLabel(l)} · {l.mapKind === 'osm' ? 'street map' : 'schematic'}</span>
                 <span className="deploy">{(l.markers ?? []).length} markers · {(l.arrows ?? []).length} arrows · {l.sensorIds.length} sensors</span>
               </figcaption>
             </figure>

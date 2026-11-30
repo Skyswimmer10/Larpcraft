@@ -4,7 +4,7 @@ import { useGame, useDispatch, useLibrary, useLibraryDispatch } from '../state/s
 import { locateGraph } from '../state/reducer.js';
 import { FRAMEWORK_TYPES } from '../data/seed.js';
 import { genId } from '../data/csvSchemas.js';
-import { NARRATIVE_FOCUSES } from '../data/narrativeGuidance.js';
+import { availableNarrativeFocus, narrativePurposeOptions } from '../data/narrativeGuidance.js';
 import { FATE_TONES } from '../data/fateWizard.js';
 import { KOLB_COPY as C, KOLB_MODES, KOLB_FIELDS, KOLB_LABELS, KOLB_BRANCHES, KOLB_FORMATS, KOLB_LENGTHS, KOLB_TARGETS, KOLB_SPACE } from '../data/kolbWizard.js';
 import { createKolbDraft, editKolb, kolbMode, kolbOrder, kolbFieldLabel, kolbEvidence, addKolbObservation, kolbSuggestions, acceptKolbSuggestion, keepKolb, addKolbTurn, kolbChange, kolbProgress, kolbChecks, kolbBanner, summarizeKolb, fateImportValue, importKolbFate, refreshKolbImports, kolbQuestions, kolbAnswers, kolbOutput } from '../lib/kolbWizard.js';
@@ -15,6 +15,7 @@ import { visibleCanvasPlacement } from './FlowCanvas.jsx';
 import { WizardField, WizardChoices } from './StoryWizardControls.jsx';
 import { KolbCycleWheel, KolbObservationLinks, KolbBranchBuilder, KolbStyleGrid } from './KolbWizardControls.jsx';
 import { useStoryWizardDraft } from './useStoryWizardDraft.js';
+import FrameworkExampleButton, { useFrameworkExample } from './FrameworkExampleButton.jsx';
 import './FateWizard.css';
 import './KolbWizard.css';
 
@@ -27,11 +28,12 @@ function initialKolb(game, props) {
   const targetId = props.session?.targetId || props.initialTargetId || '';
   const existing = Object.values(game.kolbWizardDrafts || {}).filter(draft => draft.workspace?.scopeKey === wizardScopeKey(props.gameScope) && (draft.workspace?.targetId || '') === targetId && (!props.session || draft.workspace?.sessionId === props.session.record.sessionId)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
   if (existing?.schemaVersion > 1) throw new Error('This Kolb draft was made by a newer version of Larpcraft. Update the app before editing it.');
-  return existing ? copyDraft(existing) : createKolbDraft({ record: props.session?.record, answers: props.session?.answers, purpose: props.session?.record.focus || props.initialPurpose || game.kolbWizardPreferences?.lastPurpose || 'learning', preferences: game.kolbWizardPreferences || {}, targetId, scope: props.gameScope });
+  return existing ? copyDraft(existing) : createKolbDraft({ record: props.session?.record, answers: props.session?.answers, purpose: props.session?.record.focus || availableNarrativeFocus(props.initialPurpose || game.kolbWizardPreferences?.lastPurpose, 'scene'), preferences: game.kolbWizardPreferences || {}, targetId, scope: props.gameScope });
 }
 export default function KolbWizard(props) {
   const game = useGame();
-  const [initial] = useState(() => { try { return { draft: initialKolb(game, props) }; } catch (error) { return { error: error.message }; } });
+  const example = useFrameworkExample();
+  const [initial] = useState(() => { try { return { draft: example?.draft || initialKolb(game, props) }; } catch (error) { return { error: error.message }; } });
   return initial.error ? <KolbUnavailable error={initial.error} onClose={props.onClose} /> : <KolbEditor {...props} initial={initial.draft} />;
 }
 function KolbUnavailable({ error, onClose }) {
@@ -40,6 +42,8 @@ function KolbUnavailable({ error, onClose }) {
   return createPortal(<dialog ref={ref} className="narrative-wizard" onCancel={event => { event.preventDefault(); onClose(); }}><div className="nw-main"><p>{error}</p><button type="button" className="btn" onClick={onClose}>{C.close}</button></div></dialog>, document.body);
 }
 function KolbEditor({ initial, session, sessions = [], onContinueSession, onClose, onBack, onSaved }) {
+  const example = useFrameworkExample();
+  const headingId = example ? 'kolb-example-title' : 'kolb-title';
   const game = useGame(), library = useLibrary(), dispatch = useDispatch(), libraryDispatch = useLibraryDispatch();
   const editor = useStoryWizardDraft(initial, dispatch, 'SAVE_KOLB_DRAFT');
   const { draft, transition } = editor;
@@ -63,7 +67,8 @@ function KolbEditor({ initial, session, sessions = [], onContinueSession, onClos
     if (preference) dispatch({ type: 'SET_KOLB_PREFERENCES', preferences: { ...preferences, [preference]: value } });
   };
   const go = (cycle, step) => edit('lastStep', { turn: cycle, step });
-  const next = () => draft.lastStep.step === 'setup' ? go(index, order[0].key) : mode ? go(index, order[order.findIndex(item => item.key === mode.key) + 1]?.key || 'review') : null;
+  const nextMode = draft.lastStep.step === 'setup' ? order[0] : mode && order[order.findIndex(item => item.key === mode.key) + 1];
+  const next = () => go(index, nextMode?.key || 'review');
   const back = () => mode ? go(index, order[order.findIndex(item => item.key === mode.key) - 1]?.key || 'setup') : draft.lastStep.step === 'review' ? go(index, order.at(-1).key) : close();
   const close = () => { editor.persist(); onClose(); };
   const remember = (path, value, custom) => {
@@ -89,7 +94,7 @@ function KolbEditor({ initial, session, sessions = [], onContinueSession, onClos
     editor.replace(next);
   };
   const save = includeLibrary => {
-    if (busy.current || !draft.title.trim() || (draft.workspace.targetId && !target)) return;
+    if (example || busy.current || !draft.title.trim() || (draft.workspace.targetId && !target)) return;
     const id = record?.resultId || genId(graph.nodes, `${game.meta.prefix}-N-`);
     let node = createWizardNode({ source: FRAMEWORK_TYPES.kolbLearningCycle, type: 'framework', title: draft.title, context: draft.context, focus: draft.meta.purpose, questions: kolbQuestions(draft), answers: kolbAnswers(draft), kolbDraft: draft, id, position: visibleCanvasPlacement({ x: 100, y: 100 }), characterTemplate: game.meta.characterCardTemplate });
     if (record?.sessionId) node.narrativeWizard.sessionId = record.sessionId;
@@ -119,9 +124,9 @@ function KolbEditor({ initial, session, sessions = [], onContinueSession, onClos
     if (['communication', 'style'].includes(draft.meta.purpose)) return <details><summary>{C.audience}</summary>{selectField(C.audience, turn.extras.audience, ['Listeners', 'Participants', 'Observers', 'A mixture'], value => edit(`${p}.audience`, value))}{selectField(C.presentation, turn.extras.presentation, ['Telling', 'Showing', 'Both'], value => edit(`${p}.presentation`, value))}</details>;
     return null;
   };
-  return createPortal(<dialog ref={dialog} className="narrative-wizard fate-wizard kolb-wizard" aria-labelledby="kolb-title" onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }} onBlurCapture={editor.endGroup} onKeyDown={event => { if (!(event.ctrlKey || event.metaKey)) return; if (event.key === 'Enter' && !finished) { event.preventDefault(); event.stopPropagation(); next(); } if (event.key.toLowerCase() === 'z') { event.preventDefault(); event.stopPropagation(); event.shiftKey ? editor.redo() : editor.undo(); } }}>
-    <div className="nw-shell"><header className="nw-header"><div><small>{C.title}</small><h2 id="kolb-title">{finished ? C.saved : mode ? `${C.cycle} ${index + 1} · ${mode.name}` : draft.lastStep.step === 'setup' ? C.setup : C.review}</h2></div><div className="fw-header-actions">{!finished && <><fieldset className="fw-mode"><legend>{C.depth}</legend>{['simple', 'advanced'].map(depth => <label key={depth} className={draft.meta.depth === depth ? 'selected' : ''}><input type="radio" name="kolb-depth" checked={draft.meta.depth === depth} onChange={() => edit('meta.depth', depth)} />{C[depth]}</label>)}</fieldset><button type="button" className="btn" aria-label={C.undo} disabled={!editor.canUndo} onClick={editor.undo}>↶</button><button type="button" className="btn" aria-label={C.redo} disabled={!editor.canRedo} onClick={editor.redo}>↷</button></>}<button type="button" className="btn" onClick={close}>{C.close}</button></div></header>
-      {!finished && <nav className="fw-stepper kw-stepper" aria-label="Kolb steps"><button type="button" aria-current={draft.lastStep.step === 'setup' ? 'step' : undefined} onClick={() => go(index, 'setup')}>{C.setup}</button>{order.map(item => { const progress = kolbProgress(draft, index, item.key); return <button type="button" key={item.key} aria-current={mode?.key === item.key ? 'step' : undefined} onClick={() => go(index, item.key)}><b style={{ color: item.color }}>{item.key}</b><span>{item.name}</span><meter aria-label={`${item.name}: ${C.progress}`} min="0" max={progress.total} value={progress.filled} /></button>; })}<button type="button" aria-current={draft.lastStep.step === 'review' ? 'step' : undefined} onClick={() => go(index, 'review')}>{C.review}</button></nav>}
+  return createPortal(<dialog ref={dialog} className="narrative-wizard fate-wizard kolb-wizard" aria-labelledby={headingId} onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }} onBlurCapture={editor.endGroup} onKeyDown={event => { if (!(event.ctrlKey || event.metaKey)) return; if (event.key === 'Enter' && !finished) { event.preventDefault(); event.stopPropagation(); next(); } if (event.key.toLowerCase() === 'z') { event.preventDefault(); event.stopPropagation(); event.shiftKey ? editor.redo() : editor.undo(); } }}>
+    <div className="nw-shell"><header className="nw-header"><div><small>{C.title}</small><h2 id={headingId}>{finished ? C.saved : mode ? `${C.cycle} ${index + 1} · ${mode.name}` : draft.lastStep.step === 'setup' ? C.setup : C.review}</h2></div><div className="fw-header-actions">{!finished && <><fieldset className="fw-mode"><legend>{C.depth}</legend>{['simple', 'advanced'].map(depth => <label key={depth} className={draft.meta.depth === depth ? 'selected' : ''}><input type="radio" name={headingId + '-depth'} checked={draft.meta.depth === depth} onChange={() => edit('meta.depth', depth)} />{C[depth]}</label>)}</fieldset><button type="button" className="btn" aria-label={C.undo} disabled={!editor.canUndo} onClick={editor.undo}>↶</button><button type="button" className="btn" aria-label={C.redo} disabled={!editor.canRedo} onClick={editor.redo}>↷</button><FrameworkExampleButton sourceId="kolbLearningCycle" focus={draft.meta.purpose} /></>}<button type="button" className="btn" onClick={close}>{C.close}</button></div></header>
+      {!finished && <nav className="fw-stepper kw-stepper" aria-label="Kolb steps"><button type="button" aria-current={draft.lastStep.step === 'setup' ? 'step' : undefined} onClick={() => go(index, 'setup')}>{C.setup}</button>{order.map(item => { const progress = kolbProgress(draft, index, item.key); return <button type="button" key={item.key} aria-current={mode?.key === item.key ? 'step' : undefined} onClick={() => go(index, item.key)}><span>{item.name}</span><meter aria-label={`${item.name}: ${C.progress}`} min="0" max={progress.total} value={progress.filled} /></button>; })}<button type="button" aria-current={draft.lastStep.step === 'review' ? 'step' : undefined} onClick={() => go(index, 'review')}>{C.review}</button></nav>}
       <div className="fw-body"><aside className="fw-context"><b>{C.contextRail}</b><p>{advanced ? C.advancedHelp : C.simpleHelp}</p>{linked.map(entity => <details className="fw-context-card" key={entity.key}><summary>{entity.name}</summary><p>{entity.description}</p></details>)}{draft.meta.targetText && <p>{draft.meta.targetText}</p>}{draft.turns.map((cycle, cycleIndex) => <section key={cycleIndex}><h4>{C.cycle} {cycleIndex + 1}</h4>{kolbOrder(draft.meta.entry).map(item => <div key={item.key} className={`fw-context-card${cycleIndex === index && item.key === mode?.key ? ' current' : ''}`} style={{ '--fate-accent': item.color }}><button type="button" onClick={() => go(cycleIndex, item.key)}><b>{item.name}{draft.locks[`${cycleIndex}:${item.key}`] ? ' · 🔒' : ''}</b><span>{summarizeKolb(draft, cycleIndex, item.key) || C.notStarted}</span></button>{draft.notes[`${cycleIndex}:${item.key}`] && <details><summary>{C.notes}</summary><p>{draft.notes[`${cycleIndex}:${item.key}`]}</p></details>}</div>)}</section>)}<small role="status">{editor.kept ? C.kept : C.keeping}</small></aside>
         <main className="nw-main fw-main kw-main" ref={main} tabIndex={-1}>
           {finished ? <><h3>{finished.library ? C.savedBoth : C.savedGame}</h3><button type="button" className="btn primary" onClick={() => { onSaved?.(finished.id); onClose(); }}>{C.done}</button></> : <>
@@ -129,10 +134,10 @@ function KolbEditor({ initial, session, sessions = [], onContinueSession, onClos
               <p>{advanced ? C.advancedHelp : C.simpleHelp}</p>
               {sessions.length > 1 && selectField(C.savedWizard, sessions.findIndex(item => item.record.sourceId === session?.record.sourceId && (item.record.sessionId ? item.record.sessionId === session?.record.sessionId : item.record.title === session?.record.title)), sessions.map((item, value) => ({ value, label: `${item.record.sourceLabel} — ${item.record.title}` })), value => { editor.persist(); onContinueSession(value); })}
               <label className="nw-field">{C.name}<input aria-label={C.name} className="field-input" value={draft.title} onChange={event => edit('title', event.target.value)} /></label>
-              {selectField(C.purpose, draft.meta.purpose, Object.entries(NARRATIVE_FOCUSES).map(([value, info]) => ({ value, label: info.label })), value => { if (!record) edit('meta.purpose', value); })}
+              {selectField(C.purpose, draft.meta.purpose, narrativePurposeOptions(draft.meta.purpose), value => { if (!record) edit('meta.purpose', value); })}
               {textField(C.context, draft.context, value => edit('context', value))}
               {selectField(C.destination, target ? JSON.stringify([scope.coll || 'nodes', ...(scope.parentPath || (scope.parentId ? [scope.parentId] : [])), target.id]) : '', [{ value: '', label: C.newResult }, ...entityOptions.filter(option => ['nodes', 'masterNodes'].includes(entities.find(entity => entity.key === option.value).ref.coll))], value => { if (record) return; const entity = entities.find(entity => entity.key === value); edit('workspace', entity ? { ...draft.workspace, targetId: entity.ref.path.at(-1), scope: { coll: entity.ref.coll, parentPath: entity.ref.path.slice(0, -1) }, scopeKey: wizardScopeKey({ coll: entity.ref.coll, parentPath: entity.ref.path.slice(0, -1) }), sessionId: null, sourceTitle: null } : { ...draft.workspace, targetId: '', sessionId: null, sourceTitle: null }); })}
-              {selectField(C.entry, draft.meta.entry, KOLB_MODES.map(item => ({ value: item.key, label: item.name })), value => { if (value) edit('meta.entry', value); })}<small>{C.entryHelp}</small>
+              <details><summary>Start at another point · {order[0].name}</summary>{selectField(C.entry, draft.meta.entry, KOLB_MODES.map(item => ({ value: item.key, label: item.name })), value => { if (value) edit('meta.entry', value); })}<small>{C.entryHelp}</small></details>
               <details><summary>{C.drafts}</summary>{selectField(C.drafts, draftKey, Object.values(game.kolbWizardDrafts || {}).filter(item => item.id !== draft.id && item.schemaVersion === 1).map(item => ({ value: item.id, label: item.title || C.notStarted })), setDraftKey)}<button type="button" className="btn" disabled={!draftKey} onClick={() => loadDraft(draftKey)}>{C.drafts}</button><button type="button" className="btn" onClick={() => fresh()}>{C.fresh}</button><p>{C.draftHelp}</p></details>
               {models.length > 0 && <details><summary>{C.startFrom}</summary>{selectField(C.startFrom, modelKey, models.map(model => ({ value: model.key, label: `${model.entity.name} · ${model.record.title}` })), setModelKey)}<button type="button" className="btn" disabled={!modelKey} onClick={() => fresh(models.find(model => model.key === modelKey))}>{C.duplicate}</button></details>}
               {advanced && <>
@@ -183,7 +188,7 @@ function KolbEditor({ initial, session, sessions = [], onContinueSession, onClos
         </main>
         {!finished && <aside className="fw-live-preview"><small>{draft.meta.mode === 'diagnose' ? C.gaps : C.preview}</small><p>{output || C.previewEmpty}</p>{advanced && <KolbCycleWheel draft={draft} onGo={go} />}</aside>}
       </div>
-      {!finished && <footer className="nw-footer"><button type="button" className="btn" onClick={back}>{C.back}</button><span>{editor.kept ? C.kept : C.keeping}</span>{draft.lastStep.step === 'review' ? <><button type="button" className="btn" disabled={!draft.title.trim() || (draft.workspace.targetId && !target)} onClick={() => save(false)}>{C.saveGame}</button><button type="button" className="btn primary" disabled={!draft.title.trim() || (draft.workspace.targetId && !target)} onClick={() => save(true)}>{C.saveLibrary}</button></> : <><button type="button" className="btn" onClick={() => go(index, 'review')}>{C.reviewNow}</button><button type="button" className="btn primary" onClick={next}>{C.next}</button></>}</footer>}
+      {!finished && <footer className="nw-footer"><button type="button" className="btn" onClick={back}>{C.back}</button><span>{example ? 'Example · temporary' : editor.kept ? C.kept : C.keeping}</span>{draft.lastStep.step === 'review' ? <><button type="button" className="btn" disabled={!!example || !draft.title.trim() || (draft.workspace.targetId && !target)} onClick={() => save(false)}>{C.saveGame}</button><button type="button" className="btn primary" disabled={!!example || !draft.title.trim() || (draft.workspace.targetId && !target)} onClick={() => save(true)}>{C.saveLibrary}</button></> : <><button type="button" className="btn" onClick={() => go(index, 'review')}>{C.reviewNow}</button><button type="button" className="btn primary" onClick={next}>{nextMode ? `Next: ${nextMode.name}` : C.review}</button></>}</footer>}
     </div>
   </dialog>, document.body);
 }

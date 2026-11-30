@@ -25,5 +25,41 @@
 .map-note-list>button:hover{background:#ffffff08}.map-note-list>button.selected{border-color:#a18cd4;background:#a18cd416}
 .map-note-list>button span,.map-note-list>button small{display:block;overflow-wrap:anywhere}.map-note-list>button small{color:var(--muted);margin-top:4px;font-size:10px}
 .map-audience-toggle{margin-left:auto}.location-stage-toolbar{flex-wrap:wrap}
+.location-stage-toolbar>.chip{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:8px}
+.location-stage-toolbar svg{flex-shrink:0;stroke-width:1.9}
+.map-marker-picker{display:inline-flex;align-items:center;gap:6px;color:var(--muted);padding:2px 6px;border:1px solid var(--line);border-radius:8px;background:var(--raised)}
+.map-marker-picker .chip-add{max-width:210px;border:0;background:transparent;font-size:12px;padding:5px 2px}
+.location-stage-toolbar .osmctl{flex-wrap:wrap;gap:8px}
+.location-stage-toolbar .osmctl small{font-size:10px}
+.stage[tabindex]:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+.stage.map-panning,.stage.map-panning *{cursor:grabbing!important;user-select:none}
+.map-selection-box{position:absolute;z-index:20;border:1px solid #9ecbff;background:#5ca8f526;pointer-events:none}
+.stage .marker.selected .mdot{outline:2px solid #b9d9ff;outline-offset:3px}
+.map-selection-status{font-size:11px;color:var(--brand);padding:4px 7px;border:1px solid var(--line);border-radius:6px}
+.map-shortcut-help{position:relative;display:inline-flex;align-items:center;z-index:30}
+.map-help-button{width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--raised);color:var(--muted);cursor:help}
+.map-help-button:hover,.map-help-button:focus-visible{color:var(--brand);border-color:var(--brand)}
+.map-shortcut-tooltip{position:fixed;width:320px;max-width:calc(100vw - 35px);max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);box-shadow:0 12px 38px #0007;pointer-events:none;font-size:11px;line-height:1.45}
+.map-shortcut-tooltip>b{display:block;font-size:13px;margin-bottom:9px}
+.map-shortcut-row{display:grid;grid-template-columns:88px 1fr;gap:9px;padding:4px 0}
+.map-shortcut-row kbd{font:inherit;font-weight:650;color:var(--brand)}
+.map-shortcut-tooltip>small{display:block;margin-top:9px;padding-top:8px;border-top:1px solid var(--line);color:var(--muted)}
+.map-action-notice{font-size:11px;color:var(--muted)}
+.street-map-coordinate-dialog{position:fixed;inset:0;margin:auto;width:min(390px,calc(100vw - 28px));height:max-content;max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);box-shadow:0 20px 65px #0008}
+.street-map-coordinate-dialog::backdrop{background:#080e18a6;backdrop-filter:blur(3px)}
+.street-map-coordinate-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.street-map-coordinate-dialog h3{margin:0;font-size:16px}
+.street-map-coordinate-dialog label{display:block;margin-bottom:6px;font-size:12px;color:var(--muted)}
+.street-map-coordinate-dialog .field-input{width:100%;box-sizing:border-box}
+.street-map-coordinate-dialog small{display:block;font-size:11px;color:var(--muted);margin-top:7px;line-height:1.5}
+.street-map-coordinate-dialog footer{display:flex;justify-content:flex-end;gap:7px;margin-top:18px}
+.street-map-coordinate-dialog .coordinate-error{font-size:12px;color:var(--bad,#ef9393);margin-top:10px;line-height:1.5}
+.stage .mdot.map-entity-pin{width:30px;height:30px;display:grid;place-items:center;border:2px solid #111927;color:#102131;box-shadow:0 0 0 1px #fff9,0 2px 7px #0005;border-radius:11px}
+.stage .map-entity-pin.map-pin-narrative{border-radius:50%}
+.stage .map-entity-pin.map-pin-group{border-radius:8px}
+.stage .map-entity-pin.map-pin-sensor{border-radius:6px}
+.stage .map-entity-pin svg{stroke-width:2;pointer-events:none}
+.stage .marker:focus-visible{outline:2px solid var(--brand);outline-offset:4px;border-radius:8px}
+.location-indoor-schematic{border-left:2px solid var(--c-location);background:color-mix(in srgb,var(--c-location) 5%,transparent)}
 .map-player-preview .marker,.map-player-preview .map-text-label,.map-player-preview .map-zone{cursor:default}
 @media(max-width:850px){.location-stage-layout{flex-direction:column;overflow:auto}.location-stage-layout>.stagewrap{flex:none;min-height:240px;padding:12px}.map-notes-panel{flex:none;border-left:0;overflow:visible}}

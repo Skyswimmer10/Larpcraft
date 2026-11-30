@@ -112,7 +112,15 @@ export function remapGroupReferences(node, idMap = {}, scope = { coll: 'nodes' }
     const mapped = owned && idMap[ref.path[prefix.length]];
     return { ...row, ref: mapped ? { ...ref, path: [...prefix, mapped, ...ref.path.slice(prefix.length + 1)] } : null };
   };
+  const remapDraft = draft => ({ ...draft, participants: Object.fromEntries(Object.entries(draft.participants || {}).map(([key, person]) => {
+    if (!person.ref) return [key, person];
+    const ref = person.ref, mapped = remap({ ...person, ref: { coll: ref.coll, path: [...(ref.parentPath || []), ref.nodeId] } }).ref;
+    return [key, { ...person, ref: mapped ? { coll: mapped.coll, parentPath: mapped.path.slice(0, -1), nodeId: mapped.path.at(-1) } : null }];
+  })), ...(draft.banks ? { banks: Object.fromEntries(Object.entries(draft.banks).map(([key, bank]) => [key, remapDraft(bank)])) } : {}) });
+  const remapRecord = record => !record?.wojakDraft ? record : { ...record, wojakDraft: remapDraft(record.wojakDraft) };
   return { ...node,
+    ...(node.narrativeWizard ? { narrativeWizard: remapRecord(node.narrativeWizard) } : {}),
+    ...(node.narrativeWizardHistory ? { narrativeWizardHistory: node.narrativeWizardHistory.map(remapRecord) } : {}),
     ...(node.groupFacts ? { groupFacts: { ...node.groupFacts, members: (node.groupFacts.members || []).map(remap), relationships: (node.groupFacts.relationships || []).map(remap) } } : {}),
     ...(node.sub ? { sub: { ...node.sub, nodes: Object.fromEntries(Object.entries(node.sub.nodes || {}).map(([id, child]) => [id, remapGroupReferences(child, idMap, scope)])) } } : {}),
   };

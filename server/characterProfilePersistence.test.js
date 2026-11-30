@@ -50,9 +50,12 @@ describe('character source persistence', () => {
       expect(character.characterAttributes).toEqual(node.characterAttributes);
       expect(characterExport(character, reopened, 'full')).toContain('Personality: Patient, Curious');
       expect(characterExport(character, reopened, 'ai')).toContain('Mark: Silver hand');
-      expect(character.image).toEqual(node.image);
+      expect(character.image).toEqual({ ...node.image, dataUrl: expect.stringMatching(/^\/api\/local-assets\/[a-f0-9]{64}\.png$/) });
+      const portrait = await fetch(new URL(character.image.dataUrl, url));
+      expect(portrait.status).toBe(200);
+      expect(Buffer.from(await portrait.arrayBuffer())).toEqual(Buffer.from(node.image.dataUrl.split(',')[1], 'base64'));
       expect(character.characterProfile.links[0].snapshot.body).toContain('only during storms');
-      expect(JSON.parse(await fs.readFile(path.join(directory, 'project.json'), 'utf8')).nodes.C).toEqual(project.nodes.C);
+      expect(JSON.parse(await fs.readFile(path.join(directory, 'project.json'), 'utf8')).nodes.C).toEqual({ ...project.nodes.C, image: character.image });
     } finally {
       await new Promise(resolve => server.close(resolve));
       const resolved = path.resolve(directory);

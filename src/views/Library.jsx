@@ -15,6 +15,7 @@ import NarrativeLibraryBrowser from '../components/NarrativeLibraryBrowser.jsx';
 import StoryLibraryBrowser from '../components/StoryLibraryBrowser.jsx';
 import { ConversationBrowserDialog } from '../components/Conversations.jsx';
 import NarrativeSourceSymbol from '../components/NarrativeSourceSymbol.jsx';
+import PolishedWizardBadge from '../components/PolishedWizardBadge.jsx';
 import FrameworkPreview from '../components/FrameworkPreview.jsx';
 import { narrativeToStructNode, mechPrimitiveToStructNode } from '../state/bridge.js';
 import { LIB_BLANK, LIB_PREFIX, BASE_NODE_TYPES, CONCEPT_INTERNAL_NODE_TYPES, MASTER_ACT_TYPE, ADDITIONAL_NODE_TYPES, SUBNODE_TYPES, SUBNODE_BLANK, FRAMEWORK_TYPES, MECHANIC_SUBNODE_TYPES, cloneCharacterCardTemplate, LINKING_NODE_TYPE } from '../data/seed.js';
@@ -643,7 +644,7 @@ function StructureEditor({ coll, structure, selection, onSelect, onBack, onNavig
   const cfg = STRUCT_KINDS[coll];
   const isMechanicStructure = coll === 'mechStructures';
   const [openPath, setOpenPath] = useState([]);
-  const patch = (p) => libDispatch({ type: 'UPDATE_ENTITY', coll, id: structure.id, patch: p });
+  const patch = (p) => libDispatch({ type: 'UPDATE_ENTITY', coll, id: structure.id, patch: coll === 'mechStructures' ? { ...p, builtIn: false, savedByUser: true } : p });
   const activePath = openPath;
   const currentGraph = structureGraphAtPath(structure, activePath);
   const nested = activePath.length > 0;
@@ -1050,7 +1051,9 @@ export default function Library({ group = 'physical', selection, onSelect, onNav
     // The Physical sidebar can show several collections at once.
     if (['items', 'locations', 'sensors'].includes(target)) {
       const id = genId(lib[target], LIB_PREFIX[target]);
-      libDispatch({ type: 'ADD_ENTITY', coll: target, entity: LIB_BLANK[target](id) });
+      const entity = LIB_BLANK[target](id);
+      if (target === 'items' && !lib.itemTypes[entity.type]) entity.type = Object.keys(lib.itemTypes)[0];
+      libDispatch({ type: 'ADD_ENTITY', coll: target, entity });
       pick(target, id);
       return;
     }
@@ -2246,7 +2249,7 @@ export default function Library({ group = 'physical', selection, onSelect, onNav
                       onClick={() => { pick('concepts', c.id); setPreview(c.id); }}>
                       <div className="primhead">
                         <span className="library-reference-symbol"><NarrativeSourceSymbol source={c} type="concept" /></span>
-                        <b>{c.name}</b>
+                        <b>{c.name}</b><PolishedWizardBadge source={c} type="concept" />
                         {c.premade && <span className="cptbadge premade">pre-made</span>}
                       </div>
                       <StructureThumb structure={c} lib={lib} width={216} height={70} />
@@ -2275,7 +2278,7 @@ export default function Library({ group = 'physical', selection, onSelect, onNav
                   onClick={() => { pick('frameworkType', fw.id); if (refreshed) setDetailFramework(fw); }}>
                   <div className="primhead">
                     <span className="library-reference-symbol framework"><NarrativeSourceSymbol source={fw} type="framework" /></span>
-                    <b>{fw.label}</b>
+                    <b>{fw.label}</b><PolishedWizardBadge source={fw} type="framework" />
                   </div>
 
                   <small>{fw.blurb}</small>

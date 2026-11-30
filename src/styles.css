@@ -151,8 +151,8 @@ input,select,textarea{font:inherit}
 .mechanism-tile.selected{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 66%,transparent);border-color:var(--accent)}
 .mechanism-tile.focused{outline:2px solid #fff;outline-offset:-4px}
 .mechanism-tile-image{width:100%;height:160px;min-height:160px;background:#101218;display:grid;place-items:center;overflow:hidden;flex:none}
-.mechanism-tile-image.has-image{background:#fff}
-.mechanism-tile-image img{width:100%;height:100%;object-fit:contain;transform-origin:center;transition:transform .12s ease}
+.mechanism-tile-image.has-image{background:var(--ground,#101218)}
+.mechanism-tile-image img{width:100%;height:100%;object-fit:cover;transform-origin:center;transition:transform .12s ease}
 .mechanism-tile-copy{padding:6px 9px 2px;min-height:0;flex:1;overflow:hidden}
 .mechanism-tile-copy b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#fff;font-size:11.5px;line-height:1.15}
 .mechanism-tile-copy small{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:9.5px;line-height:1.2}

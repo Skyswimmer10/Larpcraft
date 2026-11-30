@@ -78,7 +78,7 @@ export default function ImageCropDialog({ source, onCancel, onKeepOriginal, onCr
       <div className="cropdialog">
         <div className="crophead">
           <div><b>Crop Action image</b><span>Drag the image to choose what remains visible.</span></div>
-          <button className="iconbtn" title="Cancel image crop" onClick={onCancel}>×</button>
+          <button type="button" className="iconbtn" title="Cancel image crop" onClick={onCancel}>×</button>
         </div>
         <div
           className="cropviewport"
@@ -107,9 +107,9 @@ export default function ImageCropDialog({ source, onCancel, onKeepOriginal, onCr
           <output>{Math.round(zoom * 100)}%</output>
         </label>
         <div className="cropactions">
-          <button className="btn" onClick={() => onKeepOriginal({ kind: 'photo', name: source.name, dataUrl: source.dataUrl })}>Use original</button>
-          <button className="btn" onClick={onCancel}>Cancel</button>
-          <button className="btn primary" onClick={saveCrop}>Use cropped image</button>
+          <button type="button" className="btn" onClick={() => onKeepOriginal({ kind: 'photo', name: source.name, dataUrl: source.dataUrl })}>Use original</button>
+          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+          <button type="button" className="btn primary" onClick={saveCrop}>Use cropped image</button>
         </div>
       </div>
     </div>

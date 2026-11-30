@@ -1,10 +1,12 @@
 import React from 'react';
+import { AVAILABLE_NARRATIVE_FOCUSES } from '../data/narrativeGuidance.js';
 import { FATE_TYPES, FATE_PURPOSE_COPY as P, FATE_DETAIL_QUESTIONS } from '../data/fatePurposes.js';
 import { fateSelected, fateDetailPath, fateDetailQuestion, getFate, fateChoiceDetails, fateProfileContext } from '../lib/fateWizard.js';
 import { FateChoices } from './FateWizardControls.jsx';
 
 export function FateTypePicker({ purpose, onChange, disabled }) {
-  return <fieldset className="fp-types" disabled={disabled}><legend>{P.type}</legend><div>{Object.entries(FATE_TYPES).map(([key, type]) => <label key={key} className={purpose === key ? 'selected' : ''}><input type="radio" name="fate-type" aria-label={type.label} checked={purpose === key} onChange={() => onChange(key)} /><b>{type.label}</b><span>{type.help}</span></label>)}</div><p>{disabled ? P.savedType : P.separate}</p></fieldset>;
+  const group = React.useId();
+  return <fieldset className="fp-types" disabled={disabled}><legend>{P.type}</legend><div>{Object.entries(FATE_TYPES).filter(([key]) => AVAILABLE_NARRATIVE_FOCUSES[key]).map(([key, type]) => <label key={key} className={purpose === key ? 'selected' : ''}><input type="radio" name={group} aria-label={type.label} checked={purpose === key} onChange={() => onChange(key)} /><b>{type.label}</b><span>{type.help}</span></label>)}</div><p>{disabled ? P.savedType : P.separate}</p></fieldset>;
 }
 export function FateSelectionDetails({ draft, field, onEdit }) {
   if (!FATE_DETAIL_QUESTIONS[field.path] && !field.details) return null;

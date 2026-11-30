@@ -45,7 +45,7 @@ describe('items csv schema', () => {
       { id: 'X-1', name: 'Mystery box', type: 'weapon', buildStatus: 'done', availability: '', locationId: 'LOC-NOPE', mechanicIds: 'LIB-MECH-LOCK;MECH-FAKE', sensorReqs: 'RFID-07:note here;GHOST-1' },
       s, (m) => warnings.push(m),
     );
-    expect(partial.type).toBe('gadget');
+    expect(partial.type).toBe('prop');
     expect(partial.buildStatus).toBe('concept');
     expect(partial.availability).toBe('ready');
     expect(partial.locationId).toBeNull();

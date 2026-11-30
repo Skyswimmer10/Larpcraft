@@ -3,6 +3,7 @@ import { useGame, useDispatch, useLibrary, useLibraryDispatch, newGame } from '.
 import { makeEmptyProject, SEED_REV } from '../data/seed.js';
 import { downloadText } from '../lib/csv.js';
 import { createWorkspaceBackup, readWorkspaceBackup } from '../lib/workspaceTransfer.js';
+import { portableImages } from '../lib/localImageAssets.js';
 
 // File menu: game-only files remain available; complete workspace files
 // transfer the active game and reusable master library together.
@@ -32,17 +33,19 @@ export default function ProjectMenu() {
     newGame(dispatch, name);
   });
 
-  const doSave = act(() => {
+  const doSave = act(async () => {
     const slug = proj.meta.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'game';
-    downloadText(`${slug}.larpcraft.json`, JSON.stringify(proj, null, 2), 'application/json');
+    try { downloadText(`${slug}.larpcraft.json`, JSON.stringify(await portableImages(proj), null, 2), 'application/json'); }
+    catch (error) { window.alert(error.message); }
   });
 
   const doOpen = act(() => fileRef.current?.click());
 
-  const doSaveWorkspace = act(() => {
+  const doSaveWorkspace = act(async () => {
     const slug = proj.meta.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workspace';
     const backup = createWorkspaceBackup(lib, proj);
-    downloadText(`${slug}.larpcraft-workspace.json`, JSON.stringify(backup, null, 2), 'application/json');
+    try { downloadText(`${slug}.larpcraft-workspace.json`, JSON.stringify(await portableImages(backup), null, 2), 'application/json'); }
+    catch (error) { window.alert(error.message); }
   });
 
   const doOpenWorkspace = act(() => workspaceFileRef.current?.click());

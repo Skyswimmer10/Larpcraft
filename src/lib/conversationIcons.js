@@ -8,7 +8,7 @@ export const CONVERSATION_ICON_OPTIONS = [
 // Undefined inherits the normal icon/portrait. Null explicitly removes it.
 export function resolveConversationIcon(value, fallback) {
   if (value === null) return null;
-  if (value?.image?.dataUrl?.startsWith('data:image/')) return { image: value.image };
+  if (value?.image?.dataUrl && /^(data:image\/|\/api\/local-assets\/|\/images\/|\/library-images\/)/.test(value.image.dataUrl)) return { image: value.image };
   if (CONVERSATION_ICON_OPTIONS.some(([id]) => id === value?.symbol)) return { symbol: value.symbol };
   return fallback;
 }

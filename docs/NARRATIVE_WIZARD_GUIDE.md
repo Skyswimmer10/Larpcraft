@@ -124,6 +124,40 @@ For character results, the review screen now presents an editable story paragrap
 
 Editing the paragraph preserves that wording when answers change. **Rebuild from answers** explicitly replaces it with a fresh paragraph after confirmation. Reopening a saved Meta Programs character wizard and saving it updates the old questionnaire description in place; unrelated character content is preserved. Other narrative purposes continue to save their existing editable plans.
 
+## Designing new and revised wizards
+
+Use **How to Design Story & Character Wizards** (`story-wizard-visual-ux-guidelines.docx`, 18 November 2026) alongside the [Story Wizard UX and UI review](story-wizard-ux-review.md). The review identifies what to improve in each entry. The visual guide supplies the patterns below. Its rule IDs are included so a design can point back to the relevant example.
+
+### Start with the finished result
+
+Define what the writer will save and what will be editable on the canvas. Map the main decisions, genuine branches and optional detail. Build a visible path of up to seven main steps with a forward button that names the next step. Keep optional detail one layer deep. Give roles a place alongside the decision that uses them. Ask for a title by save time. (*F-1, F-4–F-8, D-2*)
+
+Let the writer begin directly with unset answers. Offer **Preset** where there is an authored starting point and **Surprise me** where there are meaningful options to suggest. Keep these entry points optional. Show suggested, chosen and unset states distinctly. Randomise unset fields only and leave authored text and branch decisions in the writer’s control. (*F-2–F-3, FB-3*)
+
+### Choose controls by the answer
+
+| Answer | Pattern |
+| --- | --- |
+| One distinct option or a pair of alternatives | Equal-sized cards. Mirror true opposites and use labelled segments for short choices. |
+| A limited set or a large library | Chips with a counter such as “2 of 3,” with an explicit way to replace a choice at the limit. Use search and grouping for large lists. |
+| A degree or an exact quantity | Use labelled dots or segments for named levels and a number field for exact values. Reserve at most one slider per screen for a genuine continuum. Name both anchors and show the current value in words. |
+| Linked dimensions or relationships | A labelled two-axis pad for connected dimensions and a canvas for relationships. Provide equivalent fields or a list, and ask the writer to confirm proposed links. |
+| Events over time or prose | A timeline for ordered beats, with a vertical or list view on narrow screens. Use text fields with a concrete example when the writer needs to supply their own words. |
+
+These patterns follow the document’s control decision tree and layout examples. (*K-1–K-12, L-1–L-5, A-3–A-4*)
+
+### Make the structure and consequences visible
+
+- Give each screen one dominant heading. Give peers equal size, weight and spacing, and use nesting for actual subgroups. A check and outline can show selection at the same size. Use shapes consistently, such as an arrow for direction and a diamond for a branching decision. (*H-1–H-8, SH-1, SH-6, SY-1–SY-5*)
+- Use interface colours for focus, validation and actions, and content colours for story or emotion families. Reinforce those meanings with a label and a consistent icon. When vignettes help explain a choice, keep their framing consistent and portray a behaviour the writer could use in a scene. (*CO-1–CO-10, I-1–I-7, IM-1–IM-5*)
+- Show one plain-language consequence next to a meaningful choice and update the live result where that choice takes effect. Make undo easy to find. Give the workspace most of the room, place the preview alongside it on wide screens and offer a compact way to open it on narrow screens. (*FB-1–FB-6, L-6, SY-2, G-7*)
+
+### Review and verify before release
+
+Show the saved result in the Review step, with links to revise its inputs and return directly. State the save destination on the action. Autosave the draft and resume at the last step. Preserve manually edited prose and offer an explicit way to rebuild it. Where Guided, Standard or Fast form views are useful, have them edit the same answers. (*F-6, F-8–F-10, W-3–W-4, D-1, D-5*)
+
+Check the main path and the return from Review with keyboard and pointer. Verify visible focus, equivalent controls for spatial interactions, labels in greyscale, and layout at 200% text size. Use the guide’s targets of 4.5:1 contrast for ordinary text, 3:1 for meaningful controls and graphics, and 24 CSS px hit areas with 44 px for primary choices. Check narrow and wide layouts with long labels and the last step selected. Use brief motion for feedback and verify reduced-motion behaviour. (*A-1–A-8, M-1–M-5, CO-10*)
+
 ## Supporting references
 
 The purpose recommendations above are Larpcraft design judgments. These primary references support the underlying subject distinctions:

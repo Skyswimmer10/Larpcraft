@@ -1,6 +1,7 @@
 import React from 'react';
 import { appliedMechanismRecord } from '../data/mechanismCatalog.js';
 import { ACTION_MECHANISM_NODE_KIND, ACTION_PATTERN_SYSTEMS } from '../data/actionMechanics.js';
+import { preparedImageSource } from '../lib/imagePreviews.js';
 
 const detail = (label, value) => value ? <div><b>{label}</b><span>{value}</span></div> : null;
 const detailList = (label, values) => {
@@ -49,7 +50,7 @@ export default function MechanismNodePreview({ node, lib }) {
           <section key={record.id} style={{ '--accent': record.color || '#58C7A6' }}>
             {record.image?.dataUrl && (
               <span className="mechanism-node-record-image">
-                <img src={record.image.dataUrl} alt="" style={{ transform: `translate(${record.imagePositionX || 0}%, ${record.imagePositionY || 0}%) scale(${record.imageScale || 1})` }} />
+                <img src={preparedImageSource(record.image.dataUrl) || record.image.dataUrl} alt="" loading="lazy" decoding="async" style={{ transform: `translate(${record.imagePositionX || 0}%, ${record.imagePositionY || 0}%) scale(${record.imageScale || 1})` }} />
               </span>
             )}
             <div className="mechanism-node-record-copy">

@@ -4,6 +4,8 @@ import { KWML_KEYS, KWML_BALANCED, KWML_ENERGIES, KWML_LEANS, KWML_INTENSITIES, 
 import { kwmlSelectPrimary, kwmlToggleSecondary, kwmlStrengths, kwmlStrengthOptions, kwmlHighlightedStrengths, kwmlRiskOptions, kwmlSelectedRisks, kwmlSuggestedHook, kwmlLegacyQuestions, kwmlSelectedDirections, kwmlSelectedPairs } from '../lib/kwmlWizard.js';
 import { PrimIcon } from './bits.jsx';
 import './KwmlWizard.css';
+import FrameworkExampleButton, { useFrameworkExample } from './FrameworkExampleButton.jsx';
+import { KWML_ID } from '../data/kwml.js';
 
 const toggle = (values, value) => values.includes(value) ? values.filter(item => item !== value) : [...values, value];
 
@@ -34,11 +36,14 @@ function EnergyCard({ energy }) {
   return <div className="kw-energy-card"><span><PrimIcon icon={data.icon} size={23} /></span><div><small>{energy} · {data.title}</small><p>{data.core}</p></div></div>;
 }
 
-export default function KwmlWizard({ answers, onPatch, title, onTitle, context, onContext, preview, onNarrativeChange, onRebuild, narrativeEdited, previousQuestions = [], target, targetId, onTargetChange, possibleTargets = [], resuming, onClose, onBack, onSave, onReset, result, onDone }) {
-  const [step, setStep] = useState('foundation'), [energyIndex, setEnergyIndex] = useState(0);
+export default function KwmlWizard({ answers, onPatch, title, onTitle, context, onContext, preview, onNarrativeChange, onRebuild, narrativeEdited, previousQuestions = [], target, targetId, onTargetChange, possibleTargets = [], resuming, initialStep, onKeepDraft, onClose, onBack, onSave, onReset, result, onDone }) {
+  const example = useFrameworkExample();
+  const [step, setStep] = useState(initialStep || 'foundation'), [energyIndex, setEnergyIndex] = useState(0);
   const [interactionView, setInteractionView] = useState('direction'), [directionEnergy, setDirectionEnergy] = useState('');
   const [expressionView, setExpressionView] = useState('strengths'), [editingDescription, setEditingDescription] = useState(false);
   const dialog = useRef(null), content = useRef(null), id = useId();
+  const keepDraft = useRef(onKeepDraft);
+  keepDraft.current = onKeepDraft;
   const primary = kwmlPrimary(answers), active = kwmlActive(answers), primaryKeys = kwmlPrimaryKeys(answers), secondary = kwmlSecondaries(answers);
   const steps = kwmlSteps(answers), current = steps.find(row => row.id === step) || steps[0], stepIndex = steps.indexOf(current);
   const balanced = primary === KWML_BALANCED;
@@ -53,6 +58,15 @@ export default function KwmlWizard({ answers, onPatch, title, onTitle, context, 
     return () => { element.close(); previous?.focus?.(); };
   }, []);
   useEffect(() => { content.current?.scrollTo(0, 0); }, [step, energyIndex, interactionView, expressionView]);
+  useEffect(() => {
+    if (result || !keepDraft.current) return;
+    const timer = setTimeout(() => keepDraft.current?.(step), 500);
+    return () => clearTimeout(timer);
+  }, [step, answers, title, context, targetId, preview, narrativeEdited, result]);
+  const leave = action => {
+    if (!result) keepDraft.current?.(step);
+    action?.();
+  };
   const move = direction => {
     if (['primary', 'supporting'].includes(current.id)) {
       if (direction > 0 && energyIndex + 1 < focusedKeys.length) { setEnergyIndex(value => value + 1); return; }
@@ -72,11 +86,12 @@ export default function KwmlWizard({ answers, onPatch, title, onTitle, context, 
   const highlighted = kwmlHighlightedStrengths(answers), risks = kwmlSelectedRisks(answers);
   const effects = [...kwmlSelectedDirections(answers).map(row => row.label), ...kwmlSelectedPairs(answers).map(row => row.label)];
   const leans = primaryKeys.filter(key => answers[kwmlKey(key, 'lean')]).map(key => `${key}: ${answers[kwmlKey(key, 'lean')]}`);
-  return createPortal(<dialog ref={dialog} className="kw-wizard" aria-labelledby={`${id}-title`} onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose(); }}>
-    <header className="kw-header"><div><small>Character framework</small><h2 id={`${id}-title`}>King, Warrior, Magician &amp; Lover</h2></div><div>{onBack && !resuming && <button type="button" className="btn small" onClick={onBack}>Change framework</button>}<button type="button" className="btn" onClick={onClose}>Close</button></div></header>
+  return createPortal(<dialog ref={dialog} className="kw-wizard" aria-labelledby={`${id}-title`} onCancel={event => { event.preventDefault(); event.stopPropagation(); leave(onClose); }}>
+    <header className="kw-header"><div><small>King, Warrior, Magician &amp; Lover</small><h2 id={`${id}-title`}>Jungian Masculine Archetypes</h2></div><div>{!example && onBack && !resuming && <button type="button" className="btn small" onClick={() => leave(onBack)}>Change framework</button>}{!result && <FrameworkExampleButton sourceId={KWML_ID} focus="character" />}<button type="button" className="btn" onClick={() => leave(onClose)}>Close</button></div></header>
     {result ? <section className="kw-saved"><h3>Saved to {result.includeLibrary ? 'game and library' : 'game'}</h3><p>The character profile and this framework’s choices remain editable.</p><button type="button" className="btn primary" onClick={onDone}>Done</button></section> : <>
       <nav className="kw-progress" aria-label="Character creation steps">{steps.map((item, index) => <button type="button" key={item.id} disabled={!primary && item.id !== 'foundation'} aria-current={current.id === item.id ? 'step' : undefined} onClick={() => changeStep(item.id)}><span>{index + 1}</span>{item.label}</button>)}</nav>
       <div ref={content} className="kw-body"><div className="kw-purpose"><small>Step {stepIndex + 1} of {steps.length}{resuming && ' · editing saved choices'}</small><h3>{current.label}</h3><p>{current.purpose}</p></div>
+        {primary && current.id !== 'synthesis' && <div className="kw-early-preview" aria-label="Energies in this character"><strong>{[primary, ...secondary].join(' · ')}</strong><span>{balanced ? 'All four energies shape this character.' : KWML_ENERGIES[primary]?.core}</span></div>}
         {current.id === 'foundation' && <>
           <div className="kw-two"><ShortField label="Character name / working title" value={title} onChange={onTitle} placeholder="Name this character" /><ShortField label="One-sentence role or concept" value={answers['kwml:concept']} onChange={value => patch('kwml:concept', value)} placeholder="Who are they in this game?" /></div>
           <fieldset className="kw-primary"><legend>Primary energy</legend><div>{[...KWML_KEYS, KWML_BALANCED].map(key => <label key={key} className={primary === key ? 'chosen' : ''}><input type="radio" name={`${id}-primary`} checked={primary === key} onChange={() => onPatch(kwmlSelectPrimary(answers, key))} /><span><b>{key}</b><small>{KWML_ENERGIES[key]?.title || 'All four energies, without a single lead'}</small></span></label>)}</div></fieldset>
@@ -111,7 +126,7 @@ export default function KwmlWizard({ answers, onPatch, title, onTitle, context, 
         </>}
         {!!legacy.length && <details className="kw-optional"><summary>Retained earlier writing{answers['kwml:legacyPrimary'] ? ` · ${answers['kwml:legacyPrimary']}` : ''} ({legacy.length})</summary>{legacy.map(row => <ShortField key={row.key} label={row.prompt} value={answers[row.textAnswerKey || row.key]} onChange={value => patch(row.textAnswerKey || row.key, value)} multiline />)}</details>}
       </div>
-      <footer className="kw-footer"><button type="button" className="btn" disabled={stepIndex === 0 && energyIndex === 0} onClick={() => move(-1)}>Back</button><small>{primary || 'Choose a primary energy to continue'}{primary && ` · ${balanced ? 'four complementary energies' : secondary.length ? `${secondary.length} supporting ${secondary.length === 1 ? 'energy' : 'energies'}` : 'no supporting energies'}`}</small><div>{current.id === 'synthesis' ? <><button type="button" className="btn" disabled={!title.trim() || !primary || (targetId && !target)} onClick={() => onSave(true)}>Save to library + game</button><button type="button" className="btn primary" disabled={!title.trim() || !primary || (targetId && !target)} onClick={() => onSave(false)}>Save as node</button></> : <button type="button" className="btn primary" disabled={!primary} onClick={() => move(1)}>{['primary', 'supporting'].includes(current.id) && energyIndex + 1 < focusedKeys.length ? 'Next energy' : 'Next'}</button>}</div></footer>
+      <footer className="kw-footer"><button type="button" className="btn" disabled={stepIndex === 0 && energyIndex === 0} onClick={() => move(-1)}>Back</button><small>{primary || 'Choose a primary energy to continue'}{primary && ` · ${balanced ? 'four complementary energies' : secondary.length ? `${secondary.length} supporting ${secondary.length === 1 ? 'energy' : 'energies'}` : 'no supporting energies'}`}</small><div>{current.id === 'synthesis' ? <><button type="button" className="btn" disabled={!!example || !title.trim() || !primary || (targetId && !target)} onClick={() => onSave(true)}>Save to library + game</button><button type="button" className="btn primary" disabled={!!example || !title.trim() || !primary || (targetId && !target)} onClick={() => onSave(false)}>Save as node</button></> : <button type="button" className="btn primary" disabled={!primary} onClick={() => move(1)}>{['primary', 'supporting'].includes(current.id) && energyIndex + 1 < focusedKeys.length ? 'Next energy' : 'Next'}</button>}</div></footer>
     </>}
   </dialog>, document.body);
 }

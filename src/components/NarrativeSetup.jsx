@@ -1,9 +1,10 @@
 import React from 'react';
-import { NARRATIVE_FOCUSES, narrativeFit } from '../data/narrativeGuidance.js';
+import { AVAILABLE_NARRATIVE_FOCUSES, narrativeFit } from '../data/narrativeGuidance.js';
 import { PrimIcon } from './bits.jsx';
 
 export default function NarrativeSetup({ source, title, onTitle, focus, onFocus, purposeStyles, guidance, context, onContext, target, targetId, resuming, savedVersions, children }) {
-  const result = NARRATIVE_FOCUSES[focus].result.toLowerCase();
+  const purposeGroup = React.useId();
+  const result = (AVAILABLE_NARRATIVE_FOCUSES[focus]?.result || 'saved story plan').toLowerCase();
   return <section className="nw-setup" aria-label="Set up this version">
     <label className="nw-field nw-setup-name">Name this version
       <input className="field-input" aria-label="Name this version" autoFocus value={title} onChange={event => onTitle(event.target.value)} placeholder={target ? `Name this contribution to ${target.title}` : `Name this ${result}`} />
@@ -12,10 +13,10 @@ export default function NarrativeSetup({ source, title, onTitle, focus, onFocus,
     <div className="nw-setup-columns">
       <fieldset className="nw-setup-purposes" disabled={resuming}>
         <legend>Where will this help your story?</legend>
-        <div className="nw-setup-purpose-grid">{Object.entries(NARRATIVE_FOCUSES).map(([key, info]) => <label key={key} className="nw-setup-purpose" style={{ '--nw-purpose-color': purposeStyles[key].color }}>
+        <div className="nw-setup-purpose-grid">{Object.entries(AVAILABLE_NARRATIVE_FOCUSES).map(([key, info]) => <label key={key} className="nw-setup-purpose" style={{ '--nw-purpose-color': purposeStyles[key].color }}>
           <PrimIcon icon={purposeStyles[key].icon} size={22} />
           <span><strong>{info.label}</strong><small>{info.hint}</small>{narrativeFit(guidance, key) === 'best' && <em className="nw-fit best">Best fit</em>}</span>
-          <input type="radio" name="narrative-setup-purpose" value={key} checked={focus === key} onChange={() => onFocus(key)} />
+          <input type="radio" name={purposeGroup} value={key} checked={focus === key} onChange={() => onFocus(key)} />
         </label>)}</div>
       </fieldset>
       <aside className="nw-setup-context" aria-label="Optional context and version details">

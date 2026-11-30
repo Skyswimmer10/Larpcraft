@@ -8,6 +8,7 @@ import CharacterProfile from './CharacterProfile.jsx';
 import CharacterAttributes from './CharacterAttributes.jsx';
 import { CharacterImage } from './CharacterFacts.jsx';
 import './GroupProfile.css';
+import { WojakWizardButton } from './WojakWizard.jsx';
 
 function CompactField({ label, value, onCommit, list }) {
   const [draft, setDraft] = useState(value || '');
@@ -32,6 +33,7 @@ export default function GroupPanel({ node, scope = { coll: 'nodes' }, onPatch })
       <CompactField label="Approximate size" value={facts.size} onCommit={size => patch({ groupFacts: { ...facts, size } })} />
       <CompactField label="Brief shared purpose" value={facts.purpose} onCommit={purpose => patch({ groupFacts: { ...facts, purpose } })} />
       <div className="cp-actions">{!hasFoundations && <GroupWizardButton node={node} scope={scope} label="Group Foundations" className="btn" />}<GroupWizardButton node={node} scope={scope} startStep="members" label={`Members & relationships (${facts.members.length})`} /></div>
+      <WojakWizardButton targetId={node.id} scope={scope} />
       <p className="hint">Double-click this group to open its inputs and member links.</p>
     </section>
     <CharacterAttributes node={node} onPatch={onPatch} />

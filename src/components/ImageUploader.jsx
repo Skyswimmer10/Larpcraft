@@ -19,7 +19,7 @@ function classify(file) {
 // the entity's primary thumbnail (gallery card / location reference image) —
 // pure state update, no refresh. Pass dispatchOverride to target the library
 // store instead of the active project.
-export default function ImageUploader({ coll, entity, dispatchOverride, field = 'image', onImage, label = 'Add image', allowCrop = false }) {
+export default function ImageUploader({ coll, entity, dispatchOverride, field = 'image', onImage, label = 'Add image', allowCrop = false, compact = false }) {
   const projDispatch = useDispatch();
   const dispatch = dispatchOverride ?? projDispatch;
   const image = entity[field];
@@ -53,7 +53,7 @@ export default function ImageUploader({ coll, entity, dispatchOverride, field = 
   }
 
   return (
-    <div className="uploader-wrap">
+    <div className={`uploader-wrap${compact ? ' uploader-compact' : ''}`}>
       <div
         className={`uploader${drag ? ' drag' : ''}`}
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
@@ -61,12 +61,13 @@ export default function ImageUploader({ coll, entity, dispatchOverride, field = 
         onDrop={(e) => { e.preventDefault(); setDrag(false); handleFiles(e.dataTransfer.files); }}
         onClick={() => inputRef.current?.click()}
         role="button" tabIndex={0}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') inputRef.current?.click(); }}
+        title={compact ? 'Click to choose an image, or drop one here' : undefined}
+        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); inputRef.current?.click(); } }}
       >
         <div className="upreview"><Thumb image={image} type={entity.type || 'location'} big /></div>
         <div className="uphint">
           <b>{image ? `Replace — ${label.toLowerCase()}` : label}</b>
-          <span>Drop a photo, SVG or 3D export here — or click to browse</span>
+          {!compact && <span>Drop a photo, SVG or 3D export here — or click to browse</span>}
         </div>
         <input
           ref={inputRef} type="file" hidden
@@ -77,7 +78,7 @@ export default function ImageUploader({ coll, entity, dispatchOverride, field = 
       {image && (
         <div className="upmeta">
           <span className="mono">{image.name}</span>
-          <button className="linkbtn" onClick={() => setImage(null)}>Remove</button>
+          <button type="button" className="linkbtn" aria-label={`Remove ${label.toLowerCase()}`} title={`Remove ${label.toLowerCase()}`} onClick={() => setImage(null)}>{compact ? '×' : 'Remove'}</button>
         </div>
       )}
       {error && <div className="uperror">{error}</div>}

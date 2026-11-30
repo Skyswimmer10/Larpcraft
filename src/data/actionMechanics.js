@@ -74,6 +74,7 @@ export function actionMechanismNodePatch(record) {
     variations: copyMechanismList(record.variations),
     emotionalSpike: record.emotionalSpike ?? '',
     ...Object.fromEntries(['playerActions', 'gameRules', 'successCondition'].filter(key => record[key] != null).map(key => [key, record[key]])),
+    ...(record.kind === 'outdoor' ? JSON.parse(JSON.stringify(Object.fromEntries(['props', 'setup', 'people', 'tests', 'difficulty', 'safety', 'games', 'sourceLabel', 'sourceLinks', 'source', 'categoryId'].filter(key => record[key] != null).map(key => [key, record[key]])))) : {}),
     tokenMechanismId: undefined,
     orderMechanismId: undefined,
     specialMechanismId: undefined,

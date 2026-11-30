@@ -41,8 +41,8 @@ it('preserves source metadata, stars, and complete saved trees through a workspa
   expect(copy.library.actionPatternMechanisms[record.id].favorite).toBe(true);
   expect(copy.library.mechanicsSources['source-1'].categories.route.label).toBe('Routes');
   expect(savedMechanicsForSource(copy.library, 'source-1').map(r => r.id)).toEqual(['T']);
-  expect(savedMechanicsForSource(copy.library, 'saved').some(r => r.id === 'T')).toBe(false);
-  expect(collectionSources(copy.library).map(s => s.id)).toEqual(['board', 'saved', 'source-1']);
+  expect(savedMechanicsForSource(copy.library, 'saved').some(r => r.id === 'T')).toBe(true);
+  expect(collectionSources(copy.library).map(s => s.id)).toEqual(['saved', 'board', 'outdoor', 'source-1']);
   const node = mechanicsPayloadToNode('template:T', copy.library);
   expect(node.sub.nodes.A.sub.nodes.B.title).toBe('Nested');
   expect(node.sub.numberMarkers.N.value).toBe('1');

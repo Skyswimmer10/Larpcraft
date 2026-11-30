@@ -59,7 +59,7 @@ describe('FATE character screens', () => {
   it('opens with two prominent modes, a character name and a small header draft control', () => {
     fixture.game = makeEmptyProject();
     const html = renderToStaticMarkup(<FateWizard initialPurpose="character" onClose={() => {}} />);
-    for (const value of ['Character profile', 'Communication / dialogue', 'Character name', 'Drafts &amp; saved work', 'Start exploring']) expect(html).toContain(value);
+    for (const value of ['Character profile', 'Character name', 'Drafts &amp; saved work', 'Start exploring']) expect(html).toContain(value);
     expect(html.indexOf('Drafts &amp; saved work')).toBeLessThan(html.indexOf('class="fw-body"'));
     expect(html).not.toContain('Where should this be saved?');
     expect(html).not.toContain('Name this version');

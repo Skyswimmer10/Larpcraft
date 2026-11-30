@@ -1,3 +1,12 @@
+import MechanicIntensityField from './MechanicIntensityField.jsx';
+import { inspectorPlaceholder, mechanicFieldPlaceholder, nodeDescriptionPlaceholder } from '../lib/nodeInspectorHints.js';
+import './MechanicInspector.css';
+import LocationCategoryField from './LocationCategoryField.jsx';
+import ItemClassificationFields from './ItemClassificationFields.jsx';
+import { physicalItemCode } from '../lib/itemTaxonomy.js';
+import SavePhysicalItemButton from './SavePhysicalItemButton.jsx';
+import PhysicalItemDetails from './PhysicalItemDetails.jsx';
+import PhysicalItemRelations, { PhysicalItemSensors } from './PhysicalItemRelations.jsx';
 import CharacterProfile from './CharacterProfile.jsx';
 import GroupPanel from './GroupPanel.jsx';
 import GroupRoster from './GroupRoster.jsx';
@@ -16,7 +25,7 @@ import { addMechanicChild, normalizeIO } from '../lib/mechanicIO.js';
 import { GameTypeFields } from './GameType.jsx';
 import PreferenceSpectra from './PreferenceSpectra.jsx';
 import LanguageSpectrum from './LanguageSpectrum.jsx';
-import ProfileDomainDetails from './ProfileDomainDetails.jsx';
+import Mmpi2Details from './Mmpi2Details.jsx';
 import ArchetypeDetails from './ArchetypeDetails.jsx';
 import { NarrativeWizardButton } from './NarrativeWizard.jsx';
 import React, { useState } from 'react';
@@ -58,7 +67,9 @@ import {
   updateActionPatternSelection,
 } from '../data/actionMechanics.js';
 import MechanismBrowser from './MechanismBrowser.jsx';
-import { mechanismCollectionForKind, appliedMechanismRecord, mechanismDraftFromNode } from '../data/mechanismCatalog.js';
+import { outdoorBrowserFilters, outdoorBrowserRecords } from '../data/outdoorMechanics.js';
+import { saveMechanismToLibrary } from '../mechanics/collections.js';
+import { appliedMechanismRecord, mechanismDraftFromNode } from '../data/mechanismCatalog.js';
 
 const minToTime = (m) => (Number.isFinite(m) ? `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` : '');
 const timeToMin = (t) => { const [h, m] = (t || '').split(':').map(Number); return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null; };
@@ -190,7 +201,7 @@ function TextField({ label, value, onCommit, textarea, placeholder }) {
       <label className="lab" htmlFor={fieldId}>{label}</label>
       <Tag
         id={fieldId}
-        className="field-input" value={draft} placeholder={placeholder}
+        className="field-input" value={draft} placeholder={placeholder || inspectorPlaceholder(label, textarea)}
         rows={textarea ? 3 : undefined}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
@@ -232,45 +243,6 @@ function ImportButton({ build, label = 'Import to Active Game' }) {
   );
 }
 
-function SaveItemTemplateButton({ item }) {
-  const s = useGame();
-  const lib = useLibrary();
-  const libDispatch = useLibraryDispatch();
-  const [savedId, setSavedId] = useState(null);
-  const save = () => {
-    const id = genId(lib.items || {}, LIB_PREFIX.items);
-    const sensorReqs = (item.sensorReqs || []).map((req) => {
-      const sensor = s.sensors?.[req.sensorId];
-      return { sensorId: sensor?.templateId || req.sensorId, note: req.note || '' };
-    });
-    libDispatch({
-      type: 'ADD_ENTITY',
-      coll: 'items',
-      entity: {
-        id,
-        name: item.name,
-        type: item.type,
-        description: item.description || '',
-        propNotes: item.propNotes || '',
-        loreNotes: item.loreNotes || '',
-        origin: item.origin || '',
-        persistsAcrossTasks: !!item.persistsAcrossTasks,
-        mechanicIds: [...(item.mechanicIds || [])],
-        sensorReqs,
-        image: item.image ?? null,
-      },
-    });
-    setSavedId(id);
-    setTimeout(() => setSavedId(null), 5000);
-  };
-  return (
-    <div className="isect">
-      <button className="btn small" onClick={save}>{savedId ? `Saved to Library ✓ ${savedId}` : 'Save item to Library'}</button>
-      <div className="hint">Creates a reusable item template from this game instance. This game item stays separate.</div>
-    </div>
-  );
-}
-
 function NodeImageField({ label = 'Image', image, onChange }) {
   const pick = (file) => {
     if (!file) return;
@@ -294,124 +266,24 @@ function NodeImageField({ label = 'Image', image, onChange }) {
 }
 
 // ---- Item INSTANCE: the editable record for a physical prop in this game ----
-function ItemPanel({ item, viaNode }) {
-  const s = useGame();
-  const lib = useLibrary();
-  const dispatch = useDispatch();
-  const upd = (patch) => dispatch({ type: 'UPDATE_ENTITY', coll: 'items', id: item.id, patch });
-  const location = item.locationId ? s.locations[item.locationId] : null;
-  const holder = item.assignedTo
-    ? `${s.teams[item.assignedTo.teamId]?.name ?? '?'}${item.assignedTo.playerId ? ` · ${s.players[item.assignedTo.playerId]?.name}` : ''}`
-    : null;
-  const unusedSensors = Object.values(s.sensors).filter((x) => !item.sensorReqs.some((r) => r.sensorId === x.id));
-
-  return (
-    <>
-      {viaNode && (
-        <div className="via">Node <b>{viaNode.title}</b> → item record
-          <button className="linkbtn" style={{ marginLeft: 'auto' }} title="Detach this node from the item"
-            onClick={() => dispatch({ type: 'UPDATE_ENTITY', coll: 'nodes', id: viaNode.id, patch: { itemId: null } })}>Unlink</button>
-        </div>
-      )}
-      <InstanceBadge templateId={item.templateId} />
-      <SaveItemTemplateButton item={item} />
-      <div className="ihead">
-        <ImageUploader coll="items" entity={item} />
-        <div className="ihrow">
-          <h3>{item.name}</h3>
-          <Pill availability={item.availability} />
-        </div>
-        <div className="sub mono">{item.id} · {item.type}</div>
-      </div>
-
-      <TextField label="Item name" value={item.name} onCommit={(v) => upd({ name: v })} />
-      <div className="isect">
-        <SectionLabel>Type</SectionLabel>
-        <select className="field-input" value={item.type} onChange={(e) => upd({ type: e.target.value })}>
-          {Object.values(lib.itemTypes).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-          {!lib.itemTypes[item.type] && <option value={item.type}>{item.type} (deleted type)</option>}
-        </select>
-      </div>
-      <div className="isect">
-        <SectionLabel>Build status</SectionLabel>
-        <BuildFlow value={item.buildStatus} onChange={(v) => upd({ buildStatus: v })} />
-      </div>
-      <TextField label="Description · shown to players" textarea value={item.description} onCommit={(v) => upd({ description: v })} />
-      <TextField label="Real-world prop · crew only" textarea value={item.propNotes} onCommit={(v) => upd({ propNotes: v })} />
-      <TextField label="Origin" textarea value={item.origin} onCommit={(v) => upd({ origin: v })} />
-
-      <div className="isect">
-        <SectionLabel>Placement</SectionLabel>
-        <select
-          className="field-input"
-          value={item.locationId ?? ''}
-          onChange={(e) => e.target.value
-            ? dispatch({ type: 'DEPLOY_ITEM', itemId: item.id, locationId: e.target.value })
-            : upd({ locationId: null })}
-        >
-          <option value="">— not placed —</option>
-          {Object.values(s.locations).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-        {location && <div className="hint">Placing an item sets it to <b>Deployed</b> in the database.</div>}
-      </div>
-
-      {holder && (
-        <div className="isect">
-          <SectionLabel>Issued to</SectionLabel>
-          <div className="chips">
-            <Chip color="#5CA8F5">{holder}</Chip>
-            <button className="linkbtn" onClick={() => dispatch({ type: 'UNASSIGN_ITEM', itemId: item.id })}>Return to stock</button>
-          </div>
-        </div>
-      )}
-
-      <div className="isect">
-        <SectionLabel>Linked mechanics · from Library</SectionLabel>
-        <div className="chips">
-          {item.mechanicIds.map((id) => lib.mechanics[id] && (
-            <Chip key={id} color={ENTITY_COLORS.mechanic} title={lib.mechanics[id].summary}
-              onRemove={() => upd({ mechanicIds: item.mechanicIds.filter((m) => m !== id) })}>
-              {lib.mechanics[id].name}
-            </Chip>
-          ))}
-          <select className="chip-add" value="" onChange={(e) => e.target.value && upd({ mechanicIds: [...item.mechanicIds, e.target.value] })}>
-            <option value="">+ link…</option>
-            {Object.values(lib.mechanics).filter((m) => !item.mechanicIds.includes(m.id)).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
-        </div>
-      </div>
-
-      <div className="isect">
-        <SectionLabel>Sensor requirements · hardware in this game</SectionLabel>
-        <div className="senslist">
-          {item.sensorReqs.map(({ sensorId, note }) => {
-            const sen = s.sensors[sensorId];
-            if (!sen) return null;
-            return (
-              <div className="sensrow" key={sensorId}>
-                <span className="sq" style={{ background: ENTITY_COLORS.sensor }} />
-                <div><b>{sen.id}</b> <span className="dim">{sen.kind} · {sen.battery}%</span>{note && <small>{note}</small>}</div>
-                <span className={`sdot ${sen.status}`} title={sen.status} />
-                <button className="x" onClick={() => dispatch({ type: 'REMOVE_SENSOR_REQ', itemId: item.id, sensorId })} aria-label="Remove requirement">×</button>
-              </div>
-            );
-          })}
-          <select className="chip-add" value="" onChange={(e) => e.target.value && dispatch({ type: 'ADD_SENSOR_REQ', itemId: item.id, sensorId: e.target.value })}>
-            <option value="">+ require hardware…</option>
-            {unusedSensors.map((x) => <option key={x.id} value={x.id}>{x.id} — {x.kind}</option>)}
-          </select>
-        </div>
-      </div>
-
-      <TextField label="Lore notes" textarea value={item.loreNotes} onCommit={(v) => upd({ loreNotes: v })} />
-      <div className="isect">
-        <label className="checkrow">
-          <input type="checkbox" checked={!!item.persistsAcrossTasks} onChange={(e) => upd({ persistsAcrossTasks: e.target.checked })} />
-          <span>Persists across tasks</span>
-        </label>
-      </div>
-    </>
-  );
+function ItemPanel({ item, viaNode, onSelect }) {
+  const game = useGame(), library = useLibrary(), dispatch = useDispatch();
+  const update = patch => dispatch({ type: 'UPDATE_ENTITY', coll: 'items', id: item.id, patch });
+  return <>
+    <TextField label="Item name" value={item.name} onCommit={name => update({ name })} />
+    <ItemClassificationFields item={item} types={library.itemTypes} onChange={update} categoryOnly />
+    <TextField label="Item code / SKU" value={physicalItemCode(item)} onCommit={code => update({ code })} />
+    <div className="isect prop-image-field"><ImageUploader coll="items" entity={item} compact /></div>
+    <div className="isect"><SectionLabel>Build status</SectionLabel><BuildFlow value={item.buildStatus} onChange={buildStatus => update({ buildStatus })} /></div>
+    <TextField label="Description" textarea value={item.description} onCommit={description => update({ description })} />
+    <PhysicalItemDetails item={item} types={library.itemTypes} onChange={update} />
+    <PhysicalItemSensors item={item} sensors={game.sensors} onChange={update} />
+    <PhysicalItemRelations item={item} game={game} library={library} onChange={update} dispatch={dispatch} onSelect={onSelect} />
+    {item.assignedTo && <div className="isect"><SectionLabel>Issued to</SectionLabel><div className="chips"><Chip color="#5CA8F5">{game.players[item.assignedTo.playerId]?.name || game.teams[item.assignedTo.teamId]?.name || 'Assigned participant'}</Chip><button className="linkbtn" onClick={() => dispatch({ type: 'UNASSIGN_ITEM', itemId: item.id })}>Return to stock</button></div></div>}
+    <div className="isect"><label className="checkrow"><input type="checkbox" checked={!!item.persistsAcrossTasks} onChange={event => update({ persistsAcrossTasks: event.target.checked })} /><span>Persists across tasks</span></label></div>
+    {viaNode && <div className="isect"><button className="linkbtn" onClick={() => dispatch({ type: 'UPDATE_ENTITY', coll: 'nodes', id: viaNode.id, patch: { itemId: null } })}>Unlink from {viaNode.title}</button></div>}
+    <SavePhysicalItemButton item={item} />
+  </>;
 }
 
 // ---- Location INSTANCE ----
@@ -421,26 +293,14 @@ function LocationPanel({ location, viaNode }) {
   const upd = (patch) => dispatch({ type: 'UPDATE_ENTITY', coll: 'locations', id: location.id, patch });
   return (
     <>
-      {viaNode && (
-        <div className="via">Node <b>{viaNode.title}</b> → location record
-          <button className="linkbtn" style={{ marginLeft: 'auto' }} title="Detach this node from the location"
-            onClick={() => dispatch({ type: 'UPDATE_ENTITY', coll: 'nodes', id: viaNode.id, patch: { locationId: null } })}>Unlink</button>
-        </div>
-      )}
-      <InstanceBadge templateId={location.templateId} />
-      <div className="ihead">
-        <ImageUploader coll="locations" entity={location} label="Cover image" />
-        <div className="ihrow"><h3>{location.name}</h3></div>
-        <div className="sub mono">{location.id}{location.zone && ` · ${location.zone}`}</div>
+      <TextField label="Location name" value={location.name} onCommit={name => upd({ name })} />
+      <LocationCategoryField location={location} onChange={upd} />
+      <div className="isect"><ImageUploader coll="locations" entity={location} label="Cover image" compact /></div>
+      <div className={location.category === 'indoor' ? 'isect location-indoor-schematic' : 'isect'}>
+        <SectionLabel>Room schematic</SectionLabel>
+        <ImageUploader coll="locations" entity={location} field="schematic" label="Room schematic" compact />
       </div>
-      <div className="isect">
-        <SectionLabel>Room schematic · map base layer</SectionLabel>
-        <ImageUploader coll="locations" entity={location} field="schematic" label="Room schematic" />
-      </div>
-      <TextField label="Location name" value={location.name} onCommit={(v) => upd({ name: v })} />
-      <TextField label="Zone / act" value={location.zone} onCommit={(v) => upd({ zone: v })} />
-      <TextField label="Notes" textarea value={location.notes} onCommit={(v) => upd({ notes: v })} />
-      <TextField label="Safety · crew only" textarea value={location.safety} onCommit={(v) => upd({ safety: v })} />
+      <TextField label="Description" textarea value={location.notes} onCommit={notes => upd({ notes })} />
       <div className="isect">
         <SectionLabel>Sensors on site</SectionLabel>
         <div className="chips">
@@ -458,6 +318,7 @@ function LocationPanel({ location, viaNode }) {
           ))}
         </div>
       </div>
+      {viaNode && <div className="isect"><button className="linkbtn" onClick={() => dispatch({ type: 'UPDATE_ENTITY', coll: 'nodes', id: viaNode.id, patch: { locationId: null } })}>Unlink from {viaNode.title}</button></div>}
     </>
   );
 }
@@ -620,7 +481,7 @@ function NodePanel({ node, onSelect, onNavigate }) {
       </div>
 
       <TextField label="Node title" value={node.title} onCommit={(v) => upd({ title: v })} />
-      <TextField label={node.kind === 'reveal' ? 'What players learn · shown / read aloud' : 'Description'} textarea value={node.body} onCommit={(v) => upd({ body: v })} />
+      <TextField label={node.kind === 'reveal' ? 'What players learn · shown / read aloud' : 'Description'} textarea placeholder={nodeDescriptionPlaceholder(node)} value={node.body} onCommit={(v) => upd({ body: v })} />
 
       <div className="isect">
         <SectionLabel>Team lane</SectionLabel>
@@ -712,7 +573,7 @@ function NodePanel({ node, onSelect, onNavigate }) {
 
       <div className="isect">
         <SectionLabel>Node image · optional</SectionLabel>
-        <ImageUploader coll="nodes" entity={node} label="Node image" />
+        <ImageUploader coll="nodes" entity={node} compact={node.subnodeKind === 'progressiveFeedback'} label="Node image" />
       </div>
       <div className="isect">
         <SectionLabel>Node color</SectionLabel>
@@ -1210,7 +1071,7 @@ function ConceptModuleField({ field, value, moduleData, graphNodes, onChange }) 
   if (field.type === 'multi') return <ConceptMultiSelect label={field.label} value={value} options={field.options} max={field.max} onChange={onChange} />;
   if (field.type === 'nodeRef') return <ConceptNodeRefs label={field.label} value={value} nodes={graphNodes} onChange={onChange} />;
   if (field.type === 'nodeRefs') return <ConceptNodeRefs label={field.label} value={value} nodes={graphNodes} multiple onChange={onChange} />;
-  if (field.type === 'tags') return <ConceptTags label={field.label} value={value} placeholder={field.placeholder} onChange={onChange} />;
+  if (field.type === 'tags') return <ConceptTags label={field.label} value={value} placeholder={mechanicFieldPlaceholder(field)} onChange={onChange} />;
   if (field.type === 'slider') {
     return (
       <div className="isect">
@@ -1240,11 +1101,11 @@ function ConceptModuleField({ field, value, moduleData, graphNodes, onChange }) 
             <span>{field.label}</span>
           </label>
         </div>
-        {current.enabled && <TextField label="Ritual Text" value={current.text || ''} placeholder={field.placeholder} onCommit={(text) => onChange({ ...current, text })} />}
+        {current.enabled && <TextField label="Ritual Text" value={current.text || ''} placeholder={mechanicFieldPlaceholder(field)} onCommit={(text) => onChange({ ...current, text })} />}
       </>
     );
   }
-  return <TextField label={field.label} value={value} placeholder={field.placeholder} onCommit={onChange} />;
+  return <TextField label={field.label} value={value} placeholder={mechanicFieldPlaceholder(field)} onCommit={onChange} />;
 }
 
 const newConceptQuestionId = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -1836,7 +1697,7 @@ function BaseNodePanel({ node, onSelect, onNavigate, nativeDetails = false }) {
       </ISection>}
 
       {node.kind !== 'item' && !isStoryBeat(node) ? <ISection label="Main Content">
-        <TextField label="Description" textarea value={node.body} onCommit={(v) => upd({ body: v })} />
+        <TextField label="Description" textarea placeholder={nodeDescriptionPlaceholder(node)} value={node.body} onCommit={(v) => upd({ body: v })} />
         <SectionLabel>Image · optional</SectionLabel>
         <ImageUploader coll="nodes" entity={node} label="Node image" />
       </ISection>
@@ -2449,8 +2310,8 @@ function FrameworkPanel({ framework, onSelect }) {
         <div className="hint">Framework cards are thinking aids while you build. They can be dragged around and deleted, but they do not connect to story nodes or affect game data.</div>
       </ISection>
       <TextField label="Framework title" value={framework.title || type.title} onCommit={(v) => upd({ title: v })} />
-      <ISection label={isValueFramework ? 'Value Poles' : type.layout === 'archetypes' ? 'Archetypes & Shadows' : type.layout === 'profileDomains' ? 'Profile Domains' : type.layout === 'languageSpectrum' ? 'Language Spectrum' : type.layout === 'preferenceSpectra' ? 'Preference Spectra' : 'Acronym / Phases'}>
-        {type.layout === 'preferenceSpectra' ? <PreferenceSpectra framework={type} detailed /> : type.layout === 'languageSpectrum' ? <LanguageSpectrum framework={type} detailed /> : type.layout === 'profileDomains' ? <ProfileDomainDetails framework={type} /> : type.layout === 'archetypes' ? <ArchetypeDetails framework={type} /> : <div className="fwphase-list">
+      <ISection label={isValueFramework ? 'Value Poles' : type.layout === 'archetypes' ? 'Archetypes & Shadows' : type.layout === 'mmpi2Wizard' ? 'Character Dimensions' : type.layout === 'languageSpectrum' ? 'Language Spectrum' : type.layout === 'preferenceSpectra' ? 'Preference Spectra' : 'Acronym / Phases'}>
+        {type.layout === 'preferenceSpectra' ? <PreferenceSpectra framework={type} detailed /> : type.layout === 'languageSpectrum' ? <LanguageSpectrum framework={type} detailed /> : type.layout === 'mmpi2Wizard' ? <Mmpi2Details framework={type} /> : type.layout === 'archetypes' ? <ArchetypeDetails framework={type} /> : <div className="fwphase-list">
           {type.phases.map((phase) => (
             <div key={phase.key} className={`fwphase${isValueFramework ? ' valuepole' : ''}`}>
               <span style={{ background: framework.color || type.color }}>{phase.key}</span>
@@ -2803,8 +2664,8 @@ function GraphNodePanel({ scope, id, onSelect, onNavigate, nativeDetails = false
           <div className="hint">{type.summary}</div>
         </div>
         <div className="isect">
-          <SectionLabel>{type.layout === 'values' ? 'Value Poles' : type.layout === 'archetypes' ? 'Archetypes & Shadows' : type.layout === 'profileDomains' ? 'Profile Domains' : type.layout === 'languageSpectrum' ? 'Language Spectrum' : type.layout === 'preferenceSpectra' ? 'Preference Spectra' : 'Acronym / Phases'}</SectionLabel>
-          {type.layout === 'preferenceSpectra' ? <PreferenceSpectra framework={type} detailed /> : type.layout === 'languageSpectrum' ? <LanguageSpectrum framework={type} detailed /> : type.layout === 'profileDomains' ? <ProfileDomainDetails framework={type} /> : type.layout === 'archetypes' ? <ArchetypeDetails framework={type} /> : <div className="fwphase-list">
+          <SectionLabel>{type.layout === 'values' ? 'Value Poles' : type.layout === 'archetypes' ? 'Archetypes & Shadows' : type.layout === 'mmpi2Wizard' ? 'Character Dimensions' : type.layout === 'languageSpectrum' ? 'Language Spectrum' : type.layout === 'preferenceSpectra' ? 'Preference Spectra' : 'Acronym / Phases'}</SectionLabel>
+          {type.layout === 'preferenceSpectra' ? <PreferenceSpectra framework={type} detailed /> : type.layout === 'languageSpectrum' ? <LanguageSpectrum framework={type} detailed /> : type.layout === 'mmpi2Wizard' ? <Mmpi2Details framework={type} /> : type.layout === 'archetypes' ? <ArchetypeDetails framework={type} /> : <div className="fwphase-list">
             {type.phases.map((phase) => (
               <div key={phase.key} className={`fwphase${type.layout === 'values' ? ' valuepole' : ''}`}>
                 <span style={{ background: frameworkColor }}>{phase.key}</span>
@@ -2859,7 +2720,7 @@ function GraphNodePanel({ scope, id, onSelect, onNavigate, nativeDetails = false
       )}
       {isStoryBeat(n) && <StoryBeatIdentityFields node={n} onPatch={upd} Field={TextField}><ImageUploader entity={n} label="Beat image · optional" onImage={image => upd({ image })} /></StoryBeatIdentityFields>}
       {n.kind !== 'item' && !isStoryBeat(n) && <TextField label={isTravel ? 'Travel label' : isTask ? 'Site time name' : isMasterAct ? 'Act name' : isTaskTemplate ? 'Title' : 'Title'} value={n.title} onCommit={(v) => upd({ title: v })} />}
-      {n.kind !== 'item' && !isStoryBeat(n) && n.mechKind !== 'playerFacingInstruction' && <TextField label={isTravel ? 'Travel notes / route' : isTask ? 'Site time description / notes' : isMasterAct ? 'Story description' : (isTaskTemplate || isMechanicSchemaNode) ? 'Description' : 'Detail'} textarea value={n.body} onCommit={(v) => upd({ body: v })} />}
+      {n.kind !== 'item' && !isStoryBeat(n) && n.mechKind !== 'playerFacingInstruction' && <TextField label={isTravel ? 'Travel notes / route' : isTask ? 'Site time description / notes' : isMasterAct ? 'Story description' : (isTaskTemplate || isMechanicSchemaNode) ? 'Description' : 'Detail'} textarea placeholder={nodeDescriptionPlaceholder(n)} value={n.body} onCommit={(v) => upd({ body: v })} />}
       {n.kind === 'item' && <StoryItemInspectorFields node={n} onPatch={upd} game={s} lib={lib} graph={g} onSelect={onSelect} />}
       {isStoryBeat(n) && <StoryBeatFields key={n.id} node={n} onPatch={upd} Field={TextField} game={s} scope={scope} MechanicWindow={StoryBeatMechanicWindow} />}
       {false && n.kind === 'item' && (
@@ -2921,7 +2782,7 @@ function GraphNodePanel({ scope, id, onSelect, onNavigate, nativeDetails = false
       )}
       {n.kind !== 'item' && !isStoryBeat(n) && !['action', ACTION_MECHANISM_NODE_KIND].includes(n.mechKind) && <div className="isect">
         <SectionLabel>Image · optional</SectionLabel>
-        <ImageUploader entity={n} label="Node image" onImage={(img) => upd({ image: img })} />
+        <ImageUploader entity={n} compact={n.subnodeKind === 'progressiveFeedback'} label="Node image" onImage={(img) => upd({ image: img })} />
       </div>}
       {n.kind !== 'item' && <div className="isect">
         <SectionLabel>Node color</SectionLabel>
@@ -2949,88 +2810,35 @@ function GraphNodePanel({ scope, id, onSelect, onNavigate, nativeDetails = false
 }
 
 // ---- Library TEMPLATE panels: edit the master blueprint, import instances ----
-function LibItemPanel({ template }) {
-  const lib = useLibrary();
-  const libDispatch = useLibraryDispatch();
-  const upd = (patch) => libDispatch({ type: 'UPDATE_ENTITY', coll: 'items', id: template.id, patch });
-  return (
-    <>
-      <TemplateBadge />
-      <div className="ihead">
-        <ImageUploader coll="items" entity={template} dispatchOverride={libDispatch} />
-        <div className="ihrow"><h3>{template.name}</h3></div>
-        <div className="sub mono">{template.id} · {template.type} · template</div>
-      </div>
-      <ImportButton build={(l, p) => importItem(l, p, template.id)} />
-      <TextField label="Name" value={template.name} onCommit={(v) => upd({ name: v })} />
-      <div className="isect">
-        <SectionLabel>Type</SectionLabel>
-        <select className="field-input" value={template.type} onChange={(e) => upd({ type: e.target.value })}>
-          {Object.values(lib.itemTypes).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-          {!lib.itemTypes[template.type] && <option value={template.type}>{template.type} (deleted type)</option>}
-        </select>
-      </div>
-      <TextField label="Default lore / description" textarea value={template.description} onCommit={(v) => upd({ description: v })} />
-      <TextField label="Base construction · crew only" textarea value={template.propNotes} onCommit={(v) => upd({ propNotes: v })} />
-      <TextField label="Origin" textarea value={template.origin} onCommit={(v) => upd({ origin: v })} />
-      <div className="isect">
-        <SectionLabel>Default mechanics</SectionLabel>
-        <div className="chips">
-          {template.mechanicIds.map((id) => lib.mechanics[id] && (
-            <Chip key={id} color={ENTITY_COLORS.mechanic}
-              onRemove={() => upd({ mechanicIds: template.mechanicIds.filter((m) => m !== id) })}>
-              {lib.mechanics[id].name}
-            </Chip>
-          ))}
-          <select className="chip-add" value="" onChange={(e) => e.target.value && upd({ mechanicIds: [...template.mechanicIds, e.target.value] })}>
-            <option value="">+ link…</option>
-            {Object.values(lib.mechanics).filter((m) => !template.mechanicIds.includes(m.id)).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
-        </div>
-      </div>
-      <div className="isect">
-        <SectionLabel>Required hardware (templates)</SectionLabel>
-        <div className="chips">
-          {template.sensorReqs.map(({ sensorId, note }) => lib.sensors[sensorId] && (
-            <Chip key={sensorId} color={ENTITY_COLORS.sensor} title={note}
-              onRemove={() => upd({ sensorReqs: template.sensorReqs.filter((r) => r.sensorId !== sensorId) })}>
-              {lib.sensors[sensorId].kind}
-            </Chip>
-          ))}
-          <select className="chip-add" value="" onChange={(e) => e.target.value && upd({ sensorReqs: [...template.sensorReqs, { sensorId: e.target.value, note: '' }] })}>
-            <option value="">+ require…</option>
-            {Object.values(lib.sensors).filter((x) => !template.sensorReqs.some((r) => r.sensorId === x.id)).map((x) => <option key={x.id} value={x.id}>{x.kind}</option>)}
-          </select>
-        </div>
-        <div className="hint">Importing this item also imports its hardware into the game.</div>
-      </div>
-      <div className="isect">
-        <label className="checkrow">
-          <input type="checkbox" checked={!!template.persistsAcrossTasks} onChange={(e) => upd({ persistsAcrossTasks: e.target.checked })} />
-          <span>Persists across tasks</span>
-        </label>
-      </div>
-    </>
-  );
+function LibItemPanel({ template, onSelect }) {
+  const library = useLibrary(), dispatch = useLibraryDispatch();
+  const update = patch => dispatch({ type: 'UPDATE_ENTITY', coll: 'items', id: template.id, patch });
+  return <>
+    <TextField label="Item name" value={template.name} onCommit={name => update({ name })} />
+    <ItemClassificationFields item={template} types={library.itemTypes} onChange={update} categoryOnly />
+    <TextField label="Item code / SKU" value={physicalItemCode(template)} onCommit={code => update({ code })} />
+    <div className="isect prop-image-field"><ImageUploader coll="items" entity={template} dispatchOverride={dispatch} compact /></div>
+    <div className="isect"><SectionLabel>Build status</SectionLabel><BuildFlow value={template.buildStatus || 'concept'} onChange={buildStatus => update({ buildStatus })} /></div>
+    <TextField label="Description" textarea value={template.description} onCommit={description => update({ description })} />
+    <PhysicalItemDetails item={template} types={library.itemTypes} onChange={update} />
+    <PhysicalItemSensors item={template} sensors={library.sensors} onChange={update} />
+    <PhysicalItemRelations item={template} library={library} onChange={update} onSelect={onSelect} />
+    <div className="isect"><label className="checkrow"><input type="checkbox" checked={!!template.persistsAcrossTasks} onChange={event => update({ persistsAcrossTasks: event.target.checked })} /><span>Persists across tasks</span></label></div>
+    <ImportButton build={(lib, game) => importItem(lib, game, template.id)} />
+  </>;
 }
 
 function LibLocationPanel({ template }) {
-  const libDispatch = useLibraryDispatch();
-  const upd = (patch) => libDispatch({ type: 'UPDATE_ENTITY', coll: 'locations', id: template.id, patch });
-  return (
-    <>
-      <TemplateBadge />
-      <div className="ihead">
-        <ImageUploader coll="locations" entity={template} dispatchOverride={libDispatch} />
-        <div className="ihrow"><h3>{template.name}</h3></div>
-        <div className="sub mono">{template.id} · template</div>
-      </div>
-      <ImportButton build={(l, p) => importLocation(l, p, template.id)} />
-      <TextField label="Name" value={template.name} onCommit={(v) => upd({ name: v })} />
-      <TextField label="Notes" textarea value={template.notes} onCommit={(v) => upd({ notes: v })} />
-      <TextField label="Safety checklist" textarea value={template.safety} onCommit={(v) => upd({ safety: v })} />
-    </>
-  );
+  const dispatch = useLibraryDispatch();
+  const update = patch => dispatch({ type: 'UPDATE_ENTITY', coll: 'locations', id: template.id, patch });
+  return <>
+    <TextField label="Location name" value={template.name} onCommit={name => update({ name })} />
+    <LocationCategoryField location={template} onChange={update} />
+    <div className="isect"><ImageUploader coll="locations" entity={template} label="Cover image" dispatchOverride={dispatch} compact /></div>
+    <div className={template.category === 'indoor' ? 'isect location-indoor-schematic' : 'isect'}><SectionLabel>Room schematic</SectionLabel><ImageUploader coll="locations" entity={template} field="schematic" label="Room schematic" dispatchOverride={dispatch} compact /></div>
+    <TextField label="Description" textarea value={template.notes} onCommit={notes => update({ notes })} />
+    <ImportButton build={(library, game) => importLocation(library, game, template.id)} />
+  </>;
 }
 
 function LibMechanicPanel({ template }) {
@@ -3291,6 +3099,7 @@ function MechanicSubnodeField({ field, value, onChange }) {
       </label>
     );
   }
+  if (field.type === 'segments') return <MechanicIntensityField field={field} value={value} onChange={onChange} />;
   if (field.type === 'select') {
     return (
       <div className="isect compact">
@@ -3329,7 +3138,7 @@ function MechanicSubnodeField({ field, value, onChange }) {
     return (
       <div className="isect compact">
         <SectionLabel>{field.label}{field.required ? ' *' : ''}{field.suffix ? ` (${field.suffix})` : ''}</SectionLabel>
-        <input className="field-input" type="number" min="0" step="1" value={Number.isFinite(Number(value)) ? value : 0}
+        <input className={`field-input${field.compactWidth ? ' mechanic-compact-number' : ''}`} type="number" min="0" step="1" value={Number.isFinite(Number(value)) ? value : 0}
           onChange={(e) => onChange(Number(e.target.value))} />
       </div>
     );
@@ -3340,6 +3149,7 @@ function MechanicSubnodeField({ field, value, onChange }) {
       textarea={field.type === 'textarea'}
       value={value || ''}
       onCommit={onChange}
+      placeholder={mechanicFieldPlaceholder(field)}
     />
   );
 }
@@ -3607,7 +3417,7 @@ function MechanicsNodeField({ field, value, onChange, node, graph }) {
                 rows="2"
                 maxLength="320"
                 value={entry || ''}
-                placeholder={field.placeholder}
+                placeholder={mechanicFieldPlaceholder(field)}
                 onChange={(event) => updateEntry(index, event.target.value)}
               />
             </div>
@@ -3694,6 +3504,7 @@ function MechanicsNodeField({ field, value, onChange, node, graph }) {
       </div>
     );
   }
+  if (field.type === 'segments') return <MechanicIntensityField field={field} value={value} onChange={onChange} />;
   if (field.type === 'select') {
     return (
       <div className="isect compact">
@@ -3708,7 +3519,7 @@ function MechanicsNodeField({ field, value, onChange, node, graph }) {
     return (
       <div className="isect compact">
         <SectionLabel>{field.label}{field.required ? ' *' : ''}{field.suffix ? ` (${field.suffix})` : ''}</SectionLabel>
-        <input className="field-input" type="number" min="0" step="1" value={Number.isFinite(Number(value)) ? value : 0}
+        <input className={`field-input${field.compactWidth ? ' mechanic-compact-number' : ''}`} type="number" min="0" step="1" value={Number.isFinite(Number(value)) ? value : 0}
           onChange={(e) => onChange(Number(e.target.value))} />
       </div>
     );
@@ -3719,7 +3530,7 @@ function MechanicsNodeField({ field, value, onChange, node, graph }) {
       textarea={field.type === 'textarea'}
       value={value || ''}
       onCommit={onChange}
-      placeholder={field.placeholder}
+      placeholder={mechanicFieldPlaceholder(field)}
     />
   );
 }
@@ -3748,11 +3559,6 @@ function MechanicsNodeFields({ node, onPatch, lib, graph, saveTarget = 'game' })
   };
   return (
     <>
-      {isMechanicSubnode && node.subnodeKind !== 'actionTypePattern' && (
-        <ISection key={`${node.id}-purpose`} label="Purpose" collapsed={false}>
-          <div className="hint">{node.body || subMeta?.purpose}</div>
-        </ISection>
-      )}
       {node.physicalKind && (
         <ISection key={`${node.id}-physical-reference`} label="Physical Reference" collapsed={false}>
           <div className="chips">
@@ -3867,7 +3673,7 @@ function ActionSystemsEditor({ node, onPatch, saveTarget = 'game' }) {
           selectedPatternIds={Object.keys(ACTION_PATTERN_SYSTEMS).map((system) => node[`${system}MechanismId`])}
           allowedKind="all"
           onPick={selectMechanism}
-          onSave={(record) => libDispatch({ type: 'UPDATE_ENTITY', coll: mechanismCollectionForKind(record.kind), id: record.id, patch: record })}
+          onSave={(record) => libDispatch(saveMechanismToLibrary(lib, record))}
           onClose={() => setBrowserFilter(null)}
         />
       )}
@@ -3941,10 +3747,11 @@ function ActionMechanismEditor({ node, onPatch, saveTarget = 'game' }) {
           setCollectionMechanisms={Object.values(lib.setCollectionMechanisms || {})}
           cardMechanisms={Object.values(lib.cardMechanisms || {})}
           selectedMechanismId={node.actionMechanismId}
+          {...(node.mechanismKind === 'outdoor' ? { catalogue: outdoorBrowserRecords(lib), filters: outdoorBrowserFilters(lib), searchLabel: 'Search outdoor mechanisms' } : {})}
           appliedDraft={mechanismDraftFromNode(lib, node)}
           allowedKind="all"
           onPick={choose}
-          onSave={(record) => libDispatch({ type: 'UPDATE_ENTITY', coll: mechanismCollectionForKind(record.kind), id: record.id, patch: record })}
+          onSave={(record) => libDispatch(saveMechanismToLibrary(lib, record))}
           onClose={() => setBrowsing(false)}
         />
       )}
@@ -4040,7 +3847,7 @@ function ActionTypePatternEditor({ node, onPatch, manageLibrary = false, saveTar
           selectedPatternIds={Object.keys(ACTION_PATTERN_SYSTEMS).map((system) => fields[`${system}MechanismId`])}
           allowedKind="pattern"
           onPick={selectMechanism}
-          onSave={(record) => libDispatch({ type: 'UPDATE_ENTITY', coll: mechanismCollectionForKind(record.kind), id: record.id, patch: record })}
+          onSave={(record) => libDispatch(saveMechanismToLibrary(lib, record))}
           onClose={() => setBrowserFilter(null)}
         />
       )}
@@ -4133,7 +3940,7 @@ function ActionProbabilityEditor({ node, onPatch, saveTarget = 'game' }) {
           selectedProbability={selected.id}
           allowedKind="probability"
           onPick={choose}
-          onSave={(record) => libDispatch({ type: 'UPDATE_ENTITY', coll: mechanismCollectionForKind(record.kind), id: record.id, patch: record })}
+          onSave={(record) => libDispatch(saveMechanismToLibrary(lib, record))}
           onClose={() => setBrowsing(false)}
         />
       )}
@@ -4157,6 +3964,7 @@ function LibMechSubnodePanel({ template }) {
         <div className="sub mono">{template.id} · mechanic subnode · {template.reusable ? 'reusable' : 'modifier'}</div>
       </div>
       <TextField label="Template name" value={template.name || meta.label} onCommit={(v) => upd({ name: v })} />
+      {template.kind === 'progressiveFeedback' && <div className="isect"><ImageUploader entity={template} label="Add image · optional" compact onImage={image => upd({ image })} /></div>}
       <div className="isect">
         <SectionLabel>Subnode type</SectionLabel>
         <div className="hint">{meta.label}</div>
@@ -4168,12 +3976,8 @@ function LibMechSubnodePanel({ template }) {
         </>
       ) : (
         <>
-          <div className="isect">
-            <SectionLabel>Purpose · read-only</SectionLabel>
-            <div className="hint">{template.purpose || meta.purpose}</div>
-          </div>
           <ISection key={`${template.id}-focused-fields`} label="Focused Fields" collapsed={false}>
-            {(meta.fields || []).map((field) => (
+            {(meta.fields || []).filter(field => !field.showWhen || field.showWhen(template)).map((field) => (
               <MechanicSubnodeField key={field.key} field={field} value={(template.fields || {})[field.key]} onChange={(value) => updateField(field.key, value)} />
             ))}
           </ISection>
@@ -4359,8 +4163,8 @@ function LibFrameworkTypePanel({ frameworkId }) {
         <div className="hint">{type.summary}</div>
       </div>
       <div className="isect">
-        <SectionLabel>{isValueFramework ? 'Value Poles' : type.layout === 'archetypes' ? 'Archetypes & Shadows' : type.layout === 'profileDomains' ? 'Profile Domains' : type.layout === 'languageSpectrum' ? 'Language Spectrum' : type.layout === 'preferenceSpectra' ? 'Preference Spectra' : 'Acronym / Phases'}</SectionLabel>
-        {type.layout === 'preferenceSpectra' ? <PreferenceSpectra framework={type} detailed /> : type.layout === 'languageSpectrum' ? <LanguageSpectrum framework={type} detailed /> : type.layout === 'profileDomains' ? <ProfileDomainDetails framework={type} /> : type.layout === 'archetypes' ? <ArchetypeDetails framework={type} /> : <div className="fwphase-list">
+        <SectionLabel>{isValueFramework ? 'Value Poles' : type.layout === 'archetypes' ? 'Archetypes & Shadows' : type.layout === 'mmpi2Wizard' ? 'Character Dimensions' : type.layout === 'languageSpectrum' ? 'Language Spectrum' : type.layout === 'preferenceSpectra' ? 'Preference Spectra' : 'Acronym / Phases'}</SectionLabel>
+        {type.layout === 'preferenceSpectra' ? <PreferenceSpectra framework={type} detailed /> : type.layout === 'languageSpectrum' ? <LanguageSpectrum framework={type} detailed /> : type.layout === 'mmpi2Wizard' ? <Mmpi2Details framework={type} /> : type.layout === 'archetypes' ? <ArchetypeDetails framework={type} /> : <div className="fwphase-list">
           {type.phases.map((phase) => (
             <div key={phase.key} className={`fwphase${isValueFramework ? ' valuepole' : ''}`}>
               <span style={{ background: type.color }}>{phase.key}</span>
@@ -4441,7 +4245,7 @@ function LibBuilderNodePanel({ selection, nativeDetails = false }) {
       </div>
       {isStoryBeat(n) && <StoryBeatIdentityFields node={n} onPatch={patch} Field={TextField}><ImageUploader entity={n} label="Beat image · optional" onImage={image => patch({ image })} /></StoryBeatIdentityFields>}
       {n.kind !== 'item' && !isStoryBeat(n) && <TextField label={isFramework ? 'Framework title' : 'Node title'} value={n.title} onCommit={(v) => patch({ title: v })} />}
-      {n.kind !== 'item' && !isStoryBeat(n) && !isFramework && n.mechKind !== 'playerFacingInstruction' && <TextField label="Description" textarea value={n.body} onCommit={(v) => patch({ body: v })} />}
+      {n.kind !== 'item' && !isStoryBeat(n) && !isFramework && n.mechKind !== 'playerFacingInstruction' && <TextField label="Description" textarea placeholder={nodeDescriptionPlaceholder(n)} value={n.body} onCommit={(v) => patch({ body: v })} />}
       {n.kind === 'item' && <StoryItemInspectorFields node={n} onPatch={patch} lib={lib} graph={{ nodes: { [n.id]: n } }} />}
       {isStoryBeat(n) && <StoryBeatFields key={n.id} node={n} onPatch={patch} Field={TextField} />}
       {false && n.kind === 'item' && (
@@ -4468,8 +4272,8 @@ function LibBuilderNodePanel({ selection, nativeDetails = false }) {
       {isMechanicSchemaNode && <MechanicsNodeFields node={n} onPatch={patch} lib={lib} saveTarget="library" />}
       {isFramework && (
         <div className="isect">
-          <SectionLabel>{isValueFramework ? 'Value Poles' : type.layout === 'archetypes' ? 'Archetypes & Shadows' : type.layout === 'profileDomains' ? 'Profile Domains' : type.layout === 'languageSpectrum' ? 'Language Spectrum' : type.layout === 'preferenceSpectra' ? 'Preference Spectra' : 'Acronym / Phases'}</SectionLabel>
-          {type.layout === 'preferenceSpectra' ? <PreferenceSpectra framework={type} detailed /> : type.layout === 'languageSpectrum' ? <LanguageSpectrum framework={type} detailed /> : type.layout === 'profileDomains' ? <ProfileDomainDetails framework={type} /> : type.layout === 'archetypes' ? <ArchetypeDetails framework={type} /> : <div className="fwphase-list">
+          <SectionLabel>{isValueFramework ? 'Value Poles' : type.layout === 'archetypes' ? 'Archetypes & Shadows' : type.layout === 'mmpi2Wizard' ? 'Character Dimensions' : type.layout === 'languageSpectrum' ? 'Language Spectrum' : type.layout === 'preferenceSpectra' ? 'Preference Spectra' : 'Acronym / Phases'}</SectionLabel>
+          {type.layout === 'preferenceSpectra' ? <PreferenceSpectra framework={type} detailed /> : type.layout === 'languageSpectrum' ? <LanguageSpectrum framework={type} detailed /> : type.layout === 'mmpi2Wizard' ? <Mmpi2Details framework={type} /> : type.layout === 'archetypes' ? <ArchetypeDetails framework={type} /> : <div className="fwphase-list">
             {type.phases.map((phase) => (
               <div key={phase.key} className={`fwphase${isValueFramework ? ' valuepole' : ''}`}>
                 <span style={{ background: color }}>{phase.key}</span>
@@ -4658,8 +4462,8 @@ function LibStructFrameworkPanel({ storyId, frameworkId, coll = 'stories' }) {
       </div>
       <TextField label="Framework title" value={fw.title || type.title} onCommit={(v) => upd({ title: v })} />
       <div className="isect">
-        <SectionLabel>{type.layout === 'values' ? 'Value Poles' : type.layout === 'archetypes' ? 'Archetypes & Shadows' : type.layout === 'profileDomains' ? 'Profile Domains' : type.layout === 'languageSpectrum' ? 'Language Spectrum' : type.layout === 'preferenceSpectra' ? 'Preference Spectra' : 'Acronym / Phases'}</SectionLabel>
-        {type.layout === 'preferenceSpectra' ? <PreferenceSpectra framework={type} detailed /> : type.layout === 'languageSpectrum' ? <LanguageSpectrum framework={type} detailed /> : type.layout === 'profileDomains' ? <ProfileDomainDetails framework={type} /> : type.layout === 'archetypes' ? <ArchetypeDetails framework={type} /> : <div className="fwphase-list">
+        <SectionLabel>{type.layout === 'values' ? 'Value Poles' : type.layout === 'archetypes' ? 'Archetypes & Shadows' : type.layout === 'mmpi2Wizard' ? 'Character Dimensions' : type.layout === 'languageSpectrum' ? 'Language Spectrum' : type.layout === 'preferenceSpectra' ? 'Preference Spectra' : 'Acronym / Phases'}</SectionLabel>
+        {type.layout === 'preferenceSpectra' ? <PreferenceSpectra framework={type} detailed /> : type.layout === 'languageSpectrum' ? <LanguageSpectrum framework={type} detailed /> : type.layout === 'mmpi2Wizard' ? <Mmpi2Details framework={type} /> : type.layout === 'archetypes' ? <ArchetypeDetails framework={type} /> : <div className="fwphase-list">
           {type.phases.map((phase) => (
             <div key={phase.key} className={`fwphase${type.layout === 'values' ? ' valuepole' : ''}`}>
               <span style={{ background: fw.color || type.color }}>{phase.key}</span>
@@ -4841,7 +4645,7 @@ function LibStructNodePanel({ storyId, nodeId, coll = 'stories', graphPath = [],
       </div>
       {isStoryBeat(n) && <StoryBeatIdentityFields node={n} onPatch={upd} Field={TextField}><ImageUploader entity={n} label="Beat image · optional" onImage={image => upd({ image })} /></StoryBeatIdentityFields>}
       {n.kind !== 'item' && !isStoryBeat(n) && <TextField label="Node title" value={n.title} onCommit={(v) => upd({ title: v })} />}
-      {n.kind !== 'item' && !isStoryBeat(n) && n.mechKind !== 'playerFacingInstruction' && <TextField label="Description" textarea value={n.body} onCommit={(v) => upd({ body: v })} />}
+      {n.kind !== 'item' && !isStoryBeat(n) && n.mechKind !== 'playerFacingInstruction' && <TextField label="Description" textarea placeholder={nodeDescriptionPlaceholder(n)} value={n.body} onCommit={(v) => upd({ body: v })} />}
       {n.kind === 'item' && <StoryItemInspectorFields node={n} onPatch={upd} lib={lib} graph={graph} />}
       {isStoryBeat(n) && <StoryBeatFields key={n.id} node={n} onPatch={upd} Field={TextField} />}
       {false && n.kind === 'item' && (
@@ -4868,7 +4672,7 @@ function LibStructNodePanel({ storyId, nodeId, coll = 'stories', graphPath = [],
       {isMechanicSchemaNode && <MechanicsNodeFields node={n} onPatch={upd} lib={lib} graph={graph} saveTarget="library" />}
       {n.kind !== 'item' && !isStoryBeat(n) && !['action', ACTION_MECHANISM_NODE_KIND].includes(n.mechKind) && <div className="isect">
         <SectionLabel>Node image · optional</SectionLabel>
-        <ImageUploader entity={n} label="Node image" onImage={(img) => upd({ image: img })} />
+        <ImageUploader entity={n} compact={n.subnodeKind === 'progressiveFeedback'} label="Node image" onImage={(img) => upd({ image: img })} />
       </div>}
       {prim && (
         <div className="isect">
@@ -5007,7 +4811,7 @@ export default function Inspector({ selection, onSelect, onNavigate, collapsed =
 
   let body = null;
   const { kind, id } = selection;
-  if (kind === 'item' && s.items[id]) body = <ItemPanel item={s.items[id]} />;
+  if (kind === 'item' && s.items[id]) body = <ItemPanel item={s.items[id]} onSelect={onSelect} />;
   else if (kind === 'fact' && s.facts?.[id]) body = <FactPanel fact={s.facts[id]} />;
   else if (kind === 'subnode' && s.subnodes?.[id]) body = <SubnodePanel sn={s.subnodes[id]} onSelect={onSelect} />;
   else if (kind === 'framework' && s.frameworks?.[id]) body = <FrameworkPanel framework={s.frameworks[id]} onSelect={onSelect} />;
@@ -5021,7 +4825,7 @@ export default function Inspector({ selection, onSelect, onNavigate, collapsed =
   else if (kind === 'location' && s.locations[id]) body = <LocationPanel location={s.locations[id]} />;
   else if (kind === 'player' && s.players[id]) body = <PlayerPanel player={s.players[id]} />;
   else if (kind === 'team' && s.teams[id]) body = <TeamPanel team={s.teams[id]} />;
-  else if (kind === 'lib-items' && lib.items[id]) body = <LibItemPanel template={lib.items[id]} />;
+  else if (kind === 'lib-items' && lib.items[id]) body = <LibItemPanel template={lib.items[id]} onSelect={onSelect} />;
   else if (kind === 'lib-locations' && lib.locations[id]) body = <LibLocationPanel template={lib.locations[id]} />;
   else if (kind === 'lib-mechanics' && lib.mechanics[id]) body = <LibMechanicPanel template={lib.mechanics[id]} />;
   else if (kind === 'lib-sensors' && lib.sensors[id]) body = <LibSensorPanel template={lib.sensors[id]} />;
@@ -5055,7 +4859,7 @@ export default function Inspector({ selection, onSelect, onNavigate, collapsed =
     else if (r.node.kind === 'concept') body = <ConceptPanel node={r.node} />;
     else if (BASE_KINDS.includes(r.node.kind) || r.node.kind === LINKING_NODE_KIND) body = <BaseNodePanel node={r.node} onSelect={onSelect} onNavigate={onNavigate} />;
     else if (NARRATIVE_KINDS.includes(r.node.kind)) body = <NodePanel node={r.node} onSelect={onSelect} onNavigate={onNavigate} />;
-    else if (r.item) body = <ItemPanel item={r.item} viaNode={r.node} />;
+    else if (r.item) body = <ItemPanel item={r.item} viaNode={r.node} onSelect={onSelect} />;
     else if (r.location) body = <LocationPanel location={r.location} viaNode={r.node} />;
     else body = <NodePanel node={r.node} onSelect={onSelect} onNavigate={onNavigate} />;
   }

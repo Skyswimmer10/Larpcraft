@@ -26,7 +26,7 @@ export const MECHANISM_BROWSER_FILTERS = [
 ];
 
 const KIND_LABELS = Object.fromEntries(MECHANISM_BROWSER_FILTERS.map((filter) => [filter.id, filter.label]));
-const recordFilter = (record) => record.kind === 'pattern' ? record.system : record.kind;
+const recordFilter = (record) => record.kind === 'outdoor' ? record.categoryId : record.kind === 'pattern' ? record.system : record.kind;
 const recordGroup = (record) => record.kind === 'pattern'
   ? ACTION_PATTERN_SYSTEMS[record.system]?.label || record.category
   : KIND_LABELS[record.kind] || record.category;
@@ -126,13 +126,17 @@ export default function MechanismBrowser({
   onPick,
   onSave,
   onClose,
+  catalogue,
+  filters = MECHANISM_BROWSER_FILTERS,
+  searchLabel = 'Search board game mechanisms',
+  onSaveCopy,
 }) {
   const libDispatch = useLibraryDispatch();
   const modalRef = useRef(null);
   const gridRef = useRef(null);
   const [columnPreference, setColumnPreference] = useColumnPreference();
   const onFavorite = useCallback(record => libDispatch({ type: 'UPDATE_ENTITY', coll: mechanismCollectionForKind(record.kind), id: record.id, patch: { favorite: !record.favorite } }), [libDispatch]);
-  const records = useMemo(() => [
+  const records = useMemo(() => catalogue || [
     ...patternMechanisms.map((record) => ({ ...record, kind: 'pattern', category: record.category || ACTION_PATTERN_SYSTEMS[record.system]?.label || 'Action Type Pattern' })),
     ...probabilityMechanisms.map((record) => ({ ...record, kind: 'probability' })),
     ...victoryMechanisms.map((record) => ({ ...record, kind: 'victory' })),
@@ -144,7 +148,7 @@ export default function MechanismBrowser({
     ...areaControlMechanisms.map((record) => ({ ...record, kind: 'areaControl' })),
     ...setCollectionMechanisms.map((record) => ({ ...record, kind: 'setCollection' })),
     ...cardMechanisms.map((record) => ({ ...record, kind: 'cardMechanism' })),
-  ], [patternMechanisms, probabilityMechanisms, victoryMechanisms, uncertaintyMechanisms, economyMechanisms, auctionMechanisms, workerPlacementMechanisms, movementMechanisms, areaControlMechanisms, setCollectionMechanisms, cardMechanisms]);
+  ], [catalogue, patternMechanisms, probabilityMechanisms, victoryMechanisms, uncertaintyMechanisms, economyMechanisms, auctionMechanisms, workerPlacementMechanisms, movementMechanisms, areaControlMechanisms, setCollectionMechanisms, cardMechanisms]);
   const selectedByKind = {
     probability: selectedProbability,
     victory: selectedVictory,
@@ -167,16 +171,17 @@ export default function MechanismBrowser({
   const firstInitial = appliedDraft || initialSelected || records.find((record) => recordFilter(record) === initialFilter) || records[0] || null;
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('name');
-  const [visible, setVisible] = useState(() => Object.fromEntries(MECHANISM_BROWSER_FILTERS.map((filter) => [filter.id, initialFilter === 'all' || filter.id === initialFilter])));
+  const [visible, setVisible] = useState(() => Object.fromEntries(filters.map((filter) => [filter.id, initialFilter === 'all' || filter.id === initialFilter])));
   const [focusedId, setFocusedId] = useState(firstInitial?.id || '');
   const [draft, setDraft] = useState(() => cloneRecord(firstInitial));
+  const [savedDraft, setSavedDraft] = useState(null);
   const [imageDropActive, setImageDropActive] = useState(false);
   const imageDrag = useRef(null);
-  const counts = Object.fromEntries(MECHANISM_BROWSER_FILTERS.map((filter) => [filter.id, records.filter((record) => recordFilter(record) === filter.id).length]));
+  const counts = Object.fromEntries(filters.map((filter) => [filter.id, records.filter((record) => recordFilter(record) === filter.id).length]));
   const q = query.trim().toLowerCase();
   const shown = records
     .filter((record) => visible[recordFilter(record)])
-    .filter((record) => !q || `${record.label} ${record.description} ${record.category}`.toLowerCase().includes(q))
+    .filter((record) => !q || `${record.label} ${record.description} ${record.category} ${record.props || ''} ${record.games || ''} ${record.id}`.toLowerCase().includes(q))
     .sort((a, b) => {
       const priority = favoritesFirst(a, b);
       if (priority) return priority;
@@ -187,7 +192,7 @@ export default function MechanismBrowser({
   const selected = new Set([selectedMechanismId, ...selectedPatternIds, ...Object.values(selectedByKind)].filter(Boolean));
   const compatible = !!draft && (allowedKind === 'all' || draft.kind === allowedKind);
   const stored = records.find((record) => record.id === draft?.id);
-  const dirty = !!draft && !equalRecord(draft, appliedDraft?.id === draft.id ? appliedDraft : stored);
+  const dirty = !!draft && !equalRecord(draft, savedDraft?.id === draft.id ? savedDraft : appliedDraft?.id === draft.id ? appliedDraft : stored);
 
   const canLeaveDraft = () => !dirty || window.confirm('Discard the changes in this mechanism?');
   const close = () => { if (canLeaveDraft()) onClose(); };
@@ -196,14 +201,15 @@ export default function MechanismBrowser({
   useCollectionModal(modalRef, close, !embedded);
 
   const toggle = (id) => setVisible((current) => ({ ...current, [id]: !current[id] }));
-  const allVisible = MECHANISM_BROWSER_FILTERS.every((filter) => visible[filter.id]);
+  const allVisible = filters.every((filter) => visible[filter.id]);
   const toggleAll = () => setVisible(Object.fromEntries(
-    MECHANISM_BROWSER_FILTERS.map((filter) => [filter.id, !allVisible]),
+    filters.map((filter) => [filter.id, !allVisible]),
   ));
   const focusHandler = useRef(null);
   focusHandler.current = (record) => {
     if (focusedId === record.id || !canLeaveDraft()) return;
     setFocusedId(record.id);
+    setSavedDraft(null);
     setDraft(cloneRecord(appliedDraft?.id === record.id ? appliedDraft : record));
   };
   const focus = useCallback(record => focusHandler.current(record), []);
@@ -269,10 +275,10 @@ export default function MechanismBrowser({
             <b>Show / Hide</b>
             <section>
               <small>Mechanism Categories</small>
-              {MECHANISM_BROWSER_FILTERS.map((filter) => (
+              {filters.map((filter) => (
                 <label key={filter.id} className={visible[filter.id] ? 'on' : ''}>
                   <input type="checkbox" checked={!!visible[filter.id]} onChange={() => toggle(filter.id)} />
-                  <span>{filter.label}</span>
+                  <span>{filter.label.split(/([/:])/).map((part, index) => <React.Fragment key={index}>{part}{['/', ':'].includes(part) && <wbr />}</React.Fragment>)}</span>
                   <em>{counts[filter.id]}</em>
                 </label>
               ))}
@@ -285,7 +291,7 @@ export default function MechanismBrowser({
           </aside>
           <main className="mechanism-browser-main">
             <div className="mechanism-browser-toolbar">
-              <input className="search" autoFocus aria-label="Search board game mechanisms" placeholder="Search mechanisms..." value={query} onChange={(event) => setQuery(event.target.value)} />
+              <input className="search" autoFocus aria-label={searchLabel} placeholder="Search mechanisms..." value={query} onChange={(event) => setQuery(event.target.value)} />
               <label>
                 <span>Sort</span>
                 <select className="field-input" value={sort} onChange={(event) => setSort(event.target.value)}>
@@ -296,7 +302,7 @@ export default function MechanismBrowser({
               </label>
               {!embedded && <label><span>Columns</span><select className="field-input" aria-label="Mechanism columns" value={columnPreference} onChange={event => setColumnPreference(event.target.value)}><option value={4}>4 columns</option><option value={5}>5 columns</option></select></label>}
             </div>
-            <div className="collection-order-note"><PrimIcon icon="star" color="currentColor" size={13} />Favorites first<span>{shown.length} mechanisms · {gridColumns} columns</span></div>
+            <div className="collection-order-note"><PrimIcon icon="star" color="currentColor" size={13} />Favorites first<span>{shown.length} {shown.length === 1 ? 'mechanism' : 'mechanisms'} · {gridColumns} columns</span></div>
             {shown.length > 0 ? (
               <div className="mechanism-browser-grid" ref={gridRef} style={{ '--collection-columns': gridColumns }}>
                 {shown.map((record) => (
@@ -330,7 +336,7 @@ export default function MechanismBrowser({
                   onDragLeave={() => setImageDropActive(false)}
                   onDrop={dropImage}
                 >
-                  {draft.image?.dataUrl ? <MechanismPreviewImage source={draft.image.dataUrl} maxSize={960} style={{ transform: imageTransform(draft) }} /> : <span>No image</span>}
+                  {draft.image?.dataUrl ? <MechanismPreviewImage source={draft.image.dataUrl} maxSize={960} style={{ transform: imageTransform(draft) }} /> : <PrimIcon icon={draft.icon || 'cog'} size={50} color={draft.color || 'var(--c-mechanic)'} />}
                 </div>
                 <div className="mechanism-image-actions">
                   <label className="btn tiny">{draft.image ? 'Change image' : 'Insert picture'}<input type="file" accept="image/*,.svg" onChange={(event) => uploadImage(event.target.files?.[0])} /></label>
@@ -352,6 +358,14 @@ export default function MechanismBrowser({
                 )}
                 <label className="mechanism-editor-field"><span>Name</span><input className="field-input" value={draft.label || ''} onChange={(event) => updateDraft({ label: event.target.value })} /></label>
                 <label className="mechanism-editor-field"><span>Description</span><textarea className="field-input" value={draft.description || ''} onChange={(event) => updateDraft({ description: event.target.value })} /></label>
+                {draft.kind === 'outdoor' && <>
+                  <label className="mechanism-editor-field"><span>Props</span><textarea className="field-input" value={draft.props || ''} onChange={event => updateDraft({ props: event.target.value })} /></label>
+                  <label className="mechanism-editor-field"><span>Setup</span><textarea className="field-input" value={draft.setup || ''} placeholder="Your setup notes…" onChange={event => updateDraft({ setup: event.target.value })} /></label>
+                  <label className="mechanism-editor-field"><span>Safety</span><textarea className="field-input" value={draft.safety || ''} onChange={event => updateDraft({ safety: event.target.value })} /></label>
+                  <div className="mechanism-editor-field"><span>Tests / skills</span><p className="collection-description">{(draft.tests || []).join(', ')}</p></div>
+                  <div className="mechanism-editor-field"><span>Used in</span><p className="collection-description">{draft.games || 'Not specified'}</p></div>
+                  <details className="collection-contents"><summary>Catalogue source · {draft.id}</summary><p>{draft.sourceLabel || draft.source?.title || 'Custom entry'}</p>{(draft.sourceLinks || []).filter(url => /^https?:\/\//i.test(url)).map((url, index) => <a key={url} href={url} target="_blank" rel="noreferrer">Source {index + 1} ↗</a>)}</details>
+                </>}
                 <label className="mechanism-editor-field"><span>What do players do?</span><textarea className="field-input" value={draft.playerActions || ''} onChange={event => updateDraft({ playerActions: event.target.value })} /></label>
                 <label className="mechanism-editor-field"><span>What are the rules?</span><textarea className="field-input" value={draft.gameRules || ''} onChange={event => updateDraft({ gameRules: event.target.value })} /></label>
                 <label className="mechanism-editor-field"><span>How do we know they succeeded?</span><textarea className="field-input" value={draft.successCondition || ''} onChange={event => updateDraft({ successCondition: event.target.value })} /></label>
@@ -378,7 +392,7 @@ export default function MechanismBrowser({
                 )}
                 <div className="mechanism-editor-actions">
                   <button className="btn primary" disabled={!compatible} onClick={() => onPick(cloneRecord(draft))}>{insertion ? 'Add to canvas' : saveTarget === 'game' ? 'Save to game' : 'Save to this template'}</button>
-                  <button className="btn" disabled={!compatible || !onSave} onClick={() => { onSave(cloneRecord(draft)); onPick(cloneRecord(draft)); }}>Save to library</button>
+                  {onSaveCopy ? <button className="btn" disabled={!compatible || !draft.label?.trim()} onClick={() => { const copy = cloneRecord(draft); if (onSaveCopy(copy) !== false) setSavedDraft(copy); }}>Save to My Saved</button> : <button className="btn" disabled={!compatible || !onSave} onClick={() => { onSave(cloneRecord(draft)); onPick(cloneRecord(draft)); }}>Save to library</button>}
                 </div>
               </>
             ) : <div className="mechanism-browser-empty">Select a tile to inspect and edit it.</div>}

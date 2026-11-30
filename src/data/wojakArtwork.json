@@ -1,0 +1,172 @@
+[
+  {
+    "id": "doomer",
+    "file": "/images/wojak/doomer.png",
+    "sourceName": "doomer.png",
+    "sourcePath": "doomers/doomer.png",
+    "driveId": "11elDz3kyBXr_F-wEUtXGJNO_wCFxtYhC",
+    "sourceUrl": "https://drive.google.com/file/d/11elDz3kyBXr_F-wEUtXGJNO_wCFxtYhC/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": false
+  },
+  {
+    "id": "broken-bloomer",
+    "file": "/images/wojak/broken-bloomer.png",
+    "sourceName": "BrokenBloomer.png",
+    "sourcePath": "more characters/bloomers/BrokenBloomer.png",
+    "driveId": "1q9CowfWN5MC5eosYzp9IX5iio4eS0pAL",
+    "sourceUrl": "https://drive.google.com/file/d/1q9CowfWN5MC5eosYzp9IX5iio4eS0pAL/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": false
+  },
+  {
+    "id": "bloomer",
+    "file": "/images/wojak/bloomer.png",
+    "sourceName": "Bloomer.png",
+    "sourcePath": "more characters/bloomers/Bloomer.png",
+    "driveId": "1p-Kf5giaFNw-8CH65__t6p5P9gJxWoYd",
+    "sourceUrl": "https://drive.google.com/file/d/1p-Kf5giaFNw-8CH65__t6p5P9gJxWoYd/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": false
+  },
+  {
+    "id": "feels",
+    "file": "/images/wojak/feels.png",
+    "sourceName": "Wojak.png",
+    "sourcePath": "regular wojaks/Wojak.png",
+    "driveId": "1oMUJr4zOZ1WndK4esDXpWauFIpBoZVYA",
+    "sourceUrl": "https://drive.google.com/file/d/1oMUJr4zOZ1WndK4esDXpWauFIpBoZVYA/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": false
+  },
+  {
+    "id": "doomer-girl",
+    "file": "/images/wojak/doomer-girl.png",
+    "sourceName": "DoomerGirl.png",
+    "sourcePath": "female wojaks/doomer girl/DoomerGirl.png",
+    "driveId": "1uEdMB03LByY5fi2DVrrf7NNAlVAzuWcG",
+    "sourceUrl": "https://drive.google.com/file/d/1uEdMB03LByY5fi2DVrrf7NNAlVAzuWcG/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": false
+  },
+  {
+    "id": "npc",
+    "file": "/images/wojak/npc.png",
+    "sourceName": "NPC.PNG",
+    "sourcePath": "NPCs/NPC.PNG",
+    "driveId": "1iO32NDf5OC74ms76e8D54esXLguHJEWS",
+    "sourceUrl": "https://drive.google.com/file/d/1iO32NDf5OC74ms76e8D54esXLguHJEWS/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": false
+  },
+  {
+    "id": "normie",
+    "file": "/images/wojak/normie.png",
+    "sourceName": "HappyWojak.png",
+    "sourcePath": "regular wojaks/HappyWojak.png",
+    "driveId": "1IyP22dl2dR698-dpcdex-K4h5ryVVaGS",
+    "sourceUrl": "https://drive.google.com/file/d/1IyP22dl2dR698-dpcdex-K4h5ryVVaGS/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": true
+  },
+  {
+    "id": "boomer",
+    "file": "/images/wojak/boomer.png",
+    "sourceName": "OldWojak.png",
+    "sourcePath": "regular wojaks/OldWojak.png",
+    "driveId": "16_kEuLtMk9DZC3QFYh3HYoQh9iwSTlTm",
+    "sourceUrl": "https://drive.google.com/file/d/16_kEuLtMk9DZC3QFYh3HYoQh9iwSTlTm/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": true
+  },
+  {
+    "id": "zoomer",
+    "file": "/images/wojak/zoomer.png",
+    "sourceName": "Zoomer.png",
+    "sourcePath": "more characters/zoomers/Zoomer.png",
+    "driveId": "1KORn3A6Di-wwPiF4PoaKWymdJWMDh007",
+    "sourceUrl": "https://drive.google.com/file/d/1KORn3A6Di-wwPiF4PoaKWymdJWMDh007/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": false
+  },
+  {
+    "id": "boomer-30",
+    "file": "/images/wojak/boomer-30.png",
+    "sourceName": "Boomer.png",
+    "sourcePath": "more characters/boomers/Boomer.png",
+    "driveId": "1Pe15Lb99ITXvQh3vOs9UMsaEyWzUaAR6",
+    "sourceUrl": "https://drive.google.com/file/d/1Pe15Lb99ITXvQh3vOs9UMsaEyWzUaAR6/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": false
+  },
+  {
+    "id": "brainlet",
+    "file": "/images/wojak/brainlet.png",
+    "sourceName": "TinyBrainlet.png",
+    "sourcePath": "brainlets/TinyBrainlet.png",
+    "driveId": "1BDQCrySSC0xjRATzjzUIYotjLJcQtwF1",
+    "sourceUrl": "https://drive.google.com/file/d/1BDQCrySSC0xjRATzjzUIYotjLJcQtwF1/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": false
+  },
+  {
+    "id": "coomer",
+    "file": "/images/wojak/coomer.png",
+    "sourceName": "CoomerHead.png",
+    "sourcePath": "more characters/coomers/CoomerHead.png",
+    "driveId": "1Pkcnfg6UZFyu2_lO70VoLMNi30u-kyAl",
+    "sourceUrl": "https://drive.google.com/file/d/1Pkcnfg6UZFyu2_lO70VoLMNi30u-kyAl/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": false
+  },
+  {
+    "id": "soyjak",
+    "file": "/images/wojak/soyjak.png",
+    "sourceName": "Soyjak.png",
+    "sourcePath": "soyjaks/Soyjak.png",
+    "driveId": "1LRsyvmEKO8aJTcdExFUuHiW6760_R8Cv",
+    "sourceUrl": "https://drive.google.com/file/d/1LRsyvmEKO8aJTcdExFUuHiW6760_R8Cv/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": false
+  },
+  {
+    "id": "tradwife",
+    "file": "/images/wojak/tradwife.webp",
+    "sourceName": "Tradgirl.png",
+    "sourcePath": "female wojaks/trad girl wojak/Tradgirl.png",
+    "driveId": "1UlqNS9ke6d_izVNNH_3P8DmeHErCs9Sr",
+    "sourceUrl": "https://drive.google.com/file/d/1UlqNS9ke6d_izVNNH_3P8DmeHErCs9Sr/view?usp=drivesdk",
+    "mime": "image/webp",
+    "variant": false
+  },
+  {
+    "id": "chad",
+    "file": "/images/wojak/chad.png",
+    "sourceName": "Chad.png",
+    "sourcePath": "Chads/Chad.png",
+    "driveId": "1z6YvXwBMgrAUd9VHeEgsFubN-jJj0jXE",
+    "sourceUrl": "https://drive.google.com/file/d/1z6YvXwBMgrAUd9VHeEgsFubN-jJj0jXE/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": false
+  },
+  {
+    "id": "consoomer",
+    "file": "/images/wojak/consoomer.png",
+    "sourceName": "OmegaConsoomer.png",
+    "sourcePath": "regular wojaks/crying wojaks/OmegaConsoomer.png",
+    "driveId": "1af04EbZDqXguoJ5ciPD5-rDcWcJHsHvk",
+    "sourceUrl": "https://drive.google.com/file/d/1af04EbZDqXguoJ5ciPD5-rDcWcJHsHvk/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": true
+  },
+  {
+    "id": "midwit",
+    "file": "/images/wojak/midwit.png",
+    "sourceName": "CryingGlassesWojak.png",
+    "sourcePath": "regular wojaks/crying wojaks/CryingGlassesWojak.png",
+    "driveId": "1ZV4pvpEDaQX0QhhIYt_kgtV5YCZt7X-x",
+    "sourceUrl": "https://drive.google.com/file/d/1ZV4pvpEDaQX0QhhIYt_kgtV5YCZt7X-x/view?usp=drivesdk",
+    "mime": "image/png",
+    "variant": true
+  }
+]

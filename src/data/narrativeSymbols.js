@@ -1,5 +1,6 @@
 // Display-only identities: authored library records and their artwork stay intact.
 export const FRAMEWORK_SYMBOLS = {
+  wojakCharacterArchetypes: 'wojak-persona', wojakGroupRelationships: 'wojak-worldviews',
   larpcraftGroupFoundations: 'companion',
   fate: 'fate', kolbLearningCycle: 'kolb', humanValues: 'values', haidtMoralConflicts: 'moral-conflicts',
   descentAndRecovery: 'recovery', homeVoyageReturn: 'home-voyage', storyBuildingSystem: 'story-building',

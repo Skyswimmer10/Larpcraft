@@ -2,11 +2,12 @@ import React, { useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PrimIcon } from './bits.jsx';
 import NarrativeSourceSymbol from './NarrativeSourceSymbol.jsx';
+import PolishedWizardBadge from './PolishedWizardBadge.jsx';
 import LibraryAssetCard from './LibraryAssetCard.jsx';
 
 const matchesQuery = (item, query) => {
   if (!query) return true;
-  return `${item.label || ''} ${item.blurb || ''} ${item.kicker || ''}`.toLowerCase().includes(query);
+  return `${item.label || ''} ${item.blurb || ''} ${item.kicker || ''} ${item.searchText || ''}`.toLowerCase().includes(query);
 };
 
 export function filterLibrarySections(sections, query = '', category = 'all') {
@@ -113,7 +114,7 @@ export default function NarrativeLibraryBrowser({
                         <PrimIcon icon={item.icon || 'layers'} color="#fff" size={16} />
                       </span>}
                       <span className="library-browser-card-main">
-                        <b>{item.label}</b>
+                        <b>{item.label}<PolishedWizardBadge source={item.symbolSource} type={item.symbolType} /></b>
                         {item.blurb && <small>{item.blurb}</small>}
                       </span>
                       {item.kicker && <span className="library-browser-kicker">{item.kicker}</span>}

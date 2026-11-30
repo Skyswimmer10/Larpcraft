@@ -7,6 +7,8 @@ import { characterReference } from '../lib/conversations.js';
 import { RELATIONSHIP_WORDS, createRelationship, legacyRelationshipRecord, relationshipStoryTargets, relationshipEntity, relationshipRefKey, relationshipScope, relationshipView, relationshipsFor, spaceRelationshipEdges } from '../lib/relationships.js';
 import CharacterText from './CharacterText.jsx';
 import './Relationships.css';
+import { WOJAK_GROUP_ID } from '../data/wojak.js';
+const WojakWizard = lazy(() => import('./WojakWizard.jsx'));
 
 const CharacterFacts = lazy(() => import('./CharacterFacts.jsx'));
 const CharacterProfile = lazy(() => import('./CharacterProfile.jsx'));
@@ -91,7 +93,7 @@ export function RelationshipCharacter({ entityRef, onClose }) {
 export function RelationshipDetails({ id, onClose }) {
   const game = useGame(), dispatch = useDispatch();
   const record = game.relationships?.[id];
-  const [profileRef, setProfileRef] = useState(null), [linking, setLinking] = useState(false), [query, setQuery] = useState('');
+  const [profileRef, setProfileRef] = useState(null), [linking, setLinking] = useState(false), [query, setQuery] = useState(''), [groupWizard, setGroupWizard] = useState(null);
   if (!record) return <RelationshipDialog title="Relationship unavailable" onClose={onClose}><p className="relationship-body">This connection was removed. Undo can restore it.</p></RelationshipDialog>;
   const view = relationshipView(record, game);
   const from = relationshipEntity(game, record.fromRef), to = relationshipEntity(game, record.toRef);
@@ -115,11 +117,12 @@ export function RelationshipDetails({ id, onClose }) {
       </details>
       {!to && !record.toRef && <button type="button" className="btn small" onClick={createTarget}>Create profile for {view.toName}</button>}
       <CharacterText key={id} label="Relationship description" value={record.description || ''} rows={12} onCommit={description => patch({ description })} />
+      {(record.wizardInputs || []).filter(input => input.sourceId === WOJAK_GROUP_ID && relationshipEntity(game, input.groupRef)?.kind === 'group').map(input => <button key={input.sessionId} type="button" className="btn small" onClick={() => setGroupWizard(input.groupRef)}>Edit group relationship pattern ↗</button>)}
       {record.pendingDescription !== undefined && <section className="relationship-review"><h3>Review updated description</h3><pre>{record.pendingDescription}</pre><div className="cp-actions"><button type="button" className="btn" onClick={() => patch({ description: record.pendingDescription, pendingDescription: undefined })}>Use updated description</button><button type="button" className="btn" onClick={() => patch({ pendingDescription: undefined })}>Keep my wording</button></div></section>}
       {!!record.wizardInputs?.length && <details><summary>Framework inputs · {record.wizardInputs.length}</summary>{record.wizardInputs.map((input, index) => <section key={input.sessionId || index}><h3>{input.sourceLabel || input.sourceId}</h3><p>{input.summary || input.generatedText}</p>{(input.questions || []).map((question, q) => <p key={question.key || q}><b>{question.prompt}</b><br />{input.answers?.[question.key] || ''}</p>)}</section>)}</details>}
       <div className="relationship-footer"><button type="button" className="btn relationship-remove" onClick={() => { dispatch({ type: 'DELETE_ENTITY', coll: 'relationships', id }); onClose(); }}>Remove relationship</button><small>Edits save to this game. Undo restores removed connections.</small></div>
     </div>
-  </RelationshipDialog>{profileRef && <RelationshipCharacter entityRef={profileRef} onClose={() => setProfileRef(null)} />}</>;
+  </RelationshipDialog>{profileRef && <RelationshipCharacter entityRef={profileRef} onClose={() => setProfileRef(null)} />}{groupWizard && <Suspense fallback={<p>Opening group pattern…</p>}><WojakWizard sourceId={WOJAK_GROUP_ID} targetId={groupWizard.nodeId} scope={relationshipScope(groupWizard)} onClose={() => setGroupWizard(null)} /></Suspense>}</>;
 }
 
 export default function CharacterRelationships({ node, scope = { coll: 'nodes' }, onPatch }) {

@@ -67,7 +67,7 @@ const UNDOABLE_ACTIONS = new Set([
 
 const isGraphPatch = (patch = {}) => GRAPH_PATCH_KEYS.some((key) => Object.prototype.hasOwnProperty.call(patch, key));
 const isUndoableAction = (action) => {
-  if (!action || ['RESET', 'UNDO', 'END_UNDO_GROUP'].includes(action.type)) return false;
+  if (!action || action.skipUndo || ['RESET', 'UNDO', 'END_UNDO_GROUP'].includes(action.type)) return false;
   if (UNDOABLE_ACTIONS.has(action.type)) return true;
   if (action.type === 'UPDATE_ENTITY' && action.coll === 'locations' && ['markers', 'arrows', 'mapLabels', 'mapZones'].some(key => Object.prototype.hasOwnProperty.call(action.patch || {}, key))) return true;
   if (['ADD_ENTITY', 'UPDATE_ENTITY', 'DELETE_ENTITY'].includes(action.type) && GRAPH_ENTITY_COLLECTIONS.has(action.coll)) return true;
@@ -240,6 +240,14 @@ export function StoreProvider({ children }) {
 // Project (active game) hooks — the names most views already use.
 export const useGame = () => useContext(ProjStateCtx);
 export const useDispatch = () => useContext(ProjDispatchCtx);
+const ignorePreviewChange = () => {};
+export function WizardPreviewStore({ project, children }) {
+  return <ProjStateCtx.Provider value={project}>
+    <ProjDispatchCtx.Provider value={ignorePreviewChange}>
+      <LibDispatchCtx.Provider value={ignorePreviewChange}>{children}</LibDispatchCtx.Provider>
+    </ProjDispatchCtx.Provider>
+  </ProjStateCtx.Provider>;
+}
 // Library (master database) hooks.
 export const useLibrary = () => useContext(LibStateCtx);
 export const useLibraryDispatch = () => useContext(LibDispatchCtx);

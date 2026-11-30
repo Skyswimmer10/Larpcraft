@@ -4,7 +4,7 @@ import { useGame, useDispatch, useLibrary, useLibraryDispatch } from '../state/s
 import { locateGraph } from '../state/reducer.js';
 import { FRAMEWORK_TYPES } from '../data/seed.js';
 import { genId } from '../data/csvSchemas.js';
-import { NARRATIVE_FOCUSES } from '../data/narrativeGuidance.js';
+import { availableNarrativeFocus, narrativePurposeOptions, narrativeFocusLabel } from '../data/narrativeGuidance.js';
 import { FATE_COPY as C, FATE_STEPS, FATE_FIELDS, FATE_PURPOSE_LABELS, FATE_FORMATS, FATE_TONES, FATE_LENGTHS, FATE_OUTCOMES } from '../data/fateWizard.js';
 import { copyFate, createFateDraft, editFate, getFate, fatePillarFor, fateScopeKey, fateEntities, fateSavedModels, fateQuestions, fateAnswers, fateOutput, fateCompletion, fateChecks, fateSuggestions, acceptFateSuggestion, keepFateField, summarizeFateStep, fateBanner, rememberFateOption, fateSessionRecord } from '../lib/fateWizard.js';
 import { createWizardNode, appendWizardResult, reviseWizardResult, wizardLibraryRecord } from '../lib/narrativeWizard.js';
@@ -18,6 +18,7 @@ import './FateWizard.css';
 import './FatePurposes.css';
 import FateCharacter, { FateCharacterNavigation, FateCharacterPreview } from './FateCharacter.jsx';
 import { fateCharacterEntities, fateCharacterScope, fateReferenceNode, refreshFateCharacterLinks, currentFateCharacterDraft } from '../lib/fateCharacter.js';
+import FrameworkExampleButton, { useFrameworkExample } from './FrameworkExampleButton.jsx';
 
 const EMPTY = Object.freeze({});
 const formatValue = value => Array.isArray(value) ? value.join(', ') : value === true ? 'Yes' : value === false ? 'No' : value ?? C.unset;
@@ -28,7 +29,7 @@ function initialFate(game, session, initialTargetId, scope, initialPurpose) {
   const targetId = session?.targetId || initialTargetId || '';
   const existing = session && Object.values(game.fateWizardDrafts || {}).filter(draft => draft.workspace?.scopeKey === fateScopeKey(scope) && (draft.workspace?.targetId || '') === targetId && (!session || draft.workspace?.sessionId === session.record.sessionId)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
   if (existing?.schemaVersion > 1) throw new Error('This FATE draft was made by a newer version of Larpcraft. Update the app before editing it.');
-  const value = existing ? normalizeFateDraft(existing) : createFateDraft({ record: session?.record, answers: session?.answers, preferences: game.fateWizardPreferences || {}, purpose: session?.record.focus || initialPurpose || game.fateWizardPreferences?.lastPurpose || 'communication', targetId, scope });
+  const value = existing ? normalizeFateDraft(existing) : createFateDraft({ record: session?.record, answers: session?.answers, preferences: game.fateWizardPreferences || {}, purpose: session?.record.focus || availableNarrativeFocus(initialPurpose || game.fateWizardPreferences?.lastPurpose, 'character'), targetId, scope });
   const target = locateGraph(game, scope || { coll: 'nodes' }).nodes[targetId];
   if (value.meta.purpose === 'character' && !existing && target?.kind === 'character') value.title = target.title || target.name || value.title;
   if (value.meta.purpose === 'character' && target && target.kind !== 'character') value.workspace.targetId = '';
@@ -37,7 +38,8 @@ function initialFate(game, session, initialTargetId, scope, initialPurpose) {
 
 export default function FateWizard(props) {
   const game = useGame();
-  const [initial] = useState(() => { try { return { draft: initialFate(game, props.session, props.initialTargetId, props.gameScope, props.initialPurpose) }; } catch (error) { return { error: error.message }; } });
+  const example = useFrameworkExample();
+  const [initial] = useState(() => { try { return { draft: example?.draft || initialFate(game, props.session, props.initialTargetId, props.gameScope, props.initialPurpose) }; } catch (error) { return { error: error.message }; } });
   if (initial.error) return <FateUnavailable error={initial.error} onClose={props.onClose} />;
   return <FateEditor {...props} initial={initial.draft} />;
 }
@@ -49,6 +51,8 @@ function FateUnavailable({ error, onClose }) {
 
 function FateEditor({ initial, session, sessions = [], onContinueSession, onClose, onBack, onSaved }) {
   const game = useGame(), library = useLibrary(), dispatch = useDispatch(), libraryDispatch = useLibraryDispatch();
+  const example = useFrameworkExample();
+  const headingId = example ? 'fate-example-title' : 'fate-title';
   const [history, setHistory] = useState(() => ({ past: [], present: normalizeFateDraft(initial), future: [] }));
   const draft = history.present;
   const [finished, setFinished] = useState(null);
@@ -79,7 +83,7 @@ function FateEditor({ initial, session, sessions = [], onContinueSession, onClos
   const checks = fateChecks(draft), suggestions = pillar ? fateSuggestions(draft, pillar) : [];
   const stale = Object.entries(draft.fieldMeta).filter(([, meta]) => meta.stale);
   const output = fateOutput(characterDraft);
-  const resultReady = !!characterDraft.title.trim() && !(draft.workspace.targetId && !target) && (!communication || !!output.trim());
+  const resultReady = !example && !!characterDraft.title.trim() && !(draft.workspace.targetId && !target) && (!communication || !!output.trim());
   const transition = (updater, key = null) => {
     const coalesce = key && key === group.current;
     group.current = key;
@@ -100,7 +104,7 @@ function FateEditor({ initial, session, sessions = [], onContinueSession, onClos
   const remember = (path, value, custom) => dispatch({ type: 'SET_FATE_PREFERENCES', preferences: rememberFateOption(game.fateWizardPreferences || {}, path, value, custom) });
   const go = key => edit('lastStep', key);
   const next = () => go(FATE_STEPS[Math.min(stepIndex + 1, FATE_STEPS.length - 1)].key);
-  const keepDraft = () => { if (!stopped.current) dispatch({ type: 'SAVE_FATE_DRAFT', draft: { ...refreshFateCharacterLinks(latest.current, characterEntities), updatedAt: Date.now() } }); };
+  const keepDraft = () => { if (!example && !stopped.current) dispatch({ type: 'SAVE_FATE_DRAFT', draft: { ...refreshFateCharacterLinks(latest.current, characterEntities), updatedAt: Date.now() } }); };
   const close = () => { keepDraft(); onClose(); };
 
   useEffect(() => {
@@ -110,7 +114,7 @@ function FateEditor({ initial, session, sessions = [], onContinueSession, onClos
     return () => { element.close(); previous?.focus?.(); };
   }, []);
   useEffect(() => {
-    if (stopped.current || finished) return;
+    if (example || stopped.current || finished) return;
     setSavedDraft(false);
     const timer = setTimeout(() => { dispatch({ type: 'SAVE_FATE_DRAFT', draft: { ...characterDraft, updatedAt: Date.now() } }); setSavedDraft(true); }, 500);
     return () => clearTimeout(timer);
@@ -174,13 +178,13 @@ function FateEditor({ initial, session, sessions = [], onContinueSession, onClos
   };
   const calibration = () => <details className="fw-calibration"><summary>{C.calibration}</summary>{selectEntry(C.cap, String(draft.safety.cap), ['0', '1', '2', '3', '4'], value => edit('safety.cap', Number(value)))}<p>{FATE_FIELDS.A.find(field => field.path === 'authority.cost').options[draft.safety.cap]}</p><label className="fw-toggle"><input type="checkbox" checked={draft.safety.optIn} onChange={event => edit('safety.optIn', event.target.checked)} />{C.optIn}</label>{draft.safety.optIn && textEntry(C.safetyNote, draft.safety.note, value => edit('safety.note', value))}<label className="fw-toggle"><input type="checkbox" checked={draft.safety.debrief} onChange={event => edit('safety.debrief', event.target.checked)} />{C.debrief}</label>{draft.safety.debrief && textEntry(C.debriefNote, draft.safety.debriefNote, value => edit('safety.debriefNote', value))}</details>;
 
-  return createPortal(<dialog ref={dialog} className={`narrative-wizard fate-wizard${character ? ' fw-character nw-fullscreen' : ''}${advanced ? ' fw-advanced' : ''}`} aria-labelledby="fate-title" onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }} onBlurCapture={() => { group.current = null; }} onKeyDown={event => {
+  return createPortal(<dialog ref={dialog} className={`narrative-wizard fate-wizard${character ? ' fw-character nw-fullscreen' : ''}${advanced ? ' fw-advanced' : ''}`} aria-labelledby={headingId} onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }} onBlurCapture={() => { group.current = null; }} onKeyDown={event => {
     if (!(event.ctrlKey || event.metaKey)) return;
     if (event.key === 'Enter' && !finished) { event.preventDefault(); event.stopPropagation(); next(); }
     if (event.key.toLowerCase() === 'z') { event.preventDefault(); event.stopPropagation(); event.shiftKey ? redo() : undo(); }
   }}>
-    <div className="nw-shell"><header className="nw-header"><div><small>{C.title}</small><h2 id="fate-title">{finished ? C.saved : character ? draft.lastStep === 'setup' ? 'Start a character' : draft.lastStep === 'review' ? 'Character description' : step.name : step.name}</h2></div><div className="fw-header-actions">{!finished && <><fieldset className="fw-mode"><legend>{C.depth}</legend>{['simple', 'advanced'].map(depth => <label key={depth} className={draft.meta.depth === depth ? 'selected' : ''}><input type="radio" name="fate-depth" checked={draft.meta.depth === depth} onChange={() => edit('meta.depth', depth)} />{C[depth]}</label>)}</fieldset><button type="button" className="btn" aria-label={C.undo} disabled={!history.past.length} onClick={undo}>↶</button><button type="button" className="btn" aria-label={C.redo} disabled={!history.future.length} onClick={redo}>↷</button></>}<button type="button" className="btn small" aria-expanded={showSessions} onClick={() => setShowSessions(!showSessions)}>Drafts & saved work</button><button type="button" className="btn" onClick={close}>{C.close}</button></div></header>
-      {!finished && showSessions && <section className="fc-session-panel" aria-label="Drafts and saved FATE work"><label className="nw-field">Unfinished draft<select className="field-input" value={selectedDraft} onChange={event => setSelectedDraft(event.target.value)}><option value="">Choose a draft…</option>{Object.values(game.fateWizardDrafts || {}).filter(item => item.id !== draft.id && item.schemaVersion === 1).map(item => <option key={item.id} value={item.id}>{item.title || 'Unnamed'} · {NARRATIVE_FOCUSES[item.meta.purpose]?.label}</option>)}</select></label><button type="button" className="btn" disabled={!selectedDraft} onClick={() => loadDraft(selectedDraft)}>Continue draft</button><label className="nw-field">Saved profile or conversation<select className="field-input" value={selectedModel} onChange={event => setSelectedModel(event.target.value)}><option value="">Choose saved work…</option>{models.map(model => <option key={model.key} value={model.key}>{model.entity.name} · {model.record.title} · {model.entity.ref.path.join(' / ')}</option>)}</select></label><button type="button" className="btn" disabled={!selectedModel} onClick={() => loadModel(models.find(model => model.key === selectedModel))}>Edit saved work</button><button type="button" className="btn" disabled={!selectedModel} onClick={() => { fresh(models.find(model => model.key === selectedModel)); setShowSessions(false); }}>Copy as new</button></section>}
+    <div className="nw-shell"><header className="nw-header"><div><small>{C.title}</small><h2 id={headingId}>{finished ? C.saved : character ? draft.lastStep === 'setup' ? 'Start a character' : draft.lastStep === 'review' ? 'Character description' : step.name : step.name}</h2></div><div className="fw-header-actions">{!finished && <><fieldset className="fw-mode"><legend>{C.depth}</legend>{['simple', 'advanced'].map(depth => <label key={depth} className={draft.meta.depth === depth ? 'selected' : ''}><input type="radio" name={headingId + '-depth'} checked={draft.meta.depth === depth} onChange={() => edit('meta.depth', depth)} />{C[depth]}</label>)}</fieldset><button type="button" className="btn" aria-label={C.undo} disabled={!history.past.length} onClick={undo}>↶</button><button type="button" className="btn" aria-label={C.redo} disabled={!history.future.length} onClick={redo}>↷</button></>}{!example && <button type="button" className="btn small" aria-expanded={showSessions} onClick={() => setShowSessions(!showSessions)}>Drafts & saved work</button>}{!finished && <FrameworkExampleButton sourceId="fate" focus={draft.meta.purpose} />}<button type="button" className="btn" onClick={close}>{C.close}</button></div></header>
+      {!finished && showSessions && <section className="fc-session-panel" aria-label="Drafts and saved FATE work"><label className="nw-field">Unfinished draft<select className="field-input" value={selectedDraft} onChange={event => setSelectedDraft(event.target.value)}><option value="">Choose a draft…</option>{Object.values(game.fateWizardDrafts || {}).filter(item => item.id !== draft.id && item.schemaVersion === 1).map(item => <option key={item.id} value={item.id}>{item.title || 'Unnamed'} · {narrativeFocusLabel(item.meta.purpose)}</option>)}</select></label><button type="button" className="btn" disabled={!selectedDraft} onClick={() => loadDraft(selectedDraft)}>Continue draft</button><label className="nw-field">Saved profile or conversation<select className="field-input" value={selectedModel} onChange={event => setSelectedModel(event.target.value)}><option value="">Choose saved work…</option>{models.map(model => <option key={model.key} value={model.key}>{model.entity.name} · {model.record.title} · {model.entity.ref.path.join(' / ')}</option>)}</select></label><button type="button" className="btn" disabled={!selectedModel} onClick={() => loadModel(models.find(model => model.key === selectedModel))}>Edit saved work</button><button type="button" className="btn" disabled={!selectedModel} onClick={() => { fresh(models.find(model => model.key === selectedModel)); setShowSessions(false); }}>Copy as new</button></section>}
       {!finished && !character && <nav className="fw-stepper" aria-label="FATE steps">{FATE_STEPS.map(item => { const progress = item.section ? fateCompletion(draft, item.key) : null; const changed = stale.some(([path]) => fatePillarFor(path) === item.key); return <button type="button" key={item.key} aria-current={draft.lastStep === item.key ? 'step' : undefined} onClick={() => go(item.key)}><b>{item.section ? item.key : item.key === 'setup' ? '1' : '✓'}</b><span>{character && item.key === 'setup' ? 'Start' : character && item.key === 'review' ? 'Character description' : item.name}{changed ? ' ⟳' : ''}</span>{progress && !character && <meter aria-label={`${item.name}: ${C.completed}`} min="0" max="1" value={progress.ratio} />}</button>; })}</nav>}
       <div className={`fw-body${character && finished ? ' fc-finished' : ''}`}>{!finished && character && <FateCharacterNavigation draft={characterDraft} onGo={go} />}{!character && <aside className="fw-context"><b>{C.contextRail}</b><p>{advanced ? C.advancedHelp : C.simpleHelp}</p>{linkedEntities.map(entity => <details className="fw-context-card" key={entity.key}><summary>{entity.name}<small>{entity.type}</small></summary><p>{entity.description}</p></details>)}{['F', 'A', 'T', 'E'].map(key => { const item = FATE_STEPS.find(step => step.key === key), value = draft[item.section]; return <div className={`fw-context-card${key === pillar ? ' current' : ''}`} key={key} style={{ '--fate-accent': item.color }}><button type="button" onClick={() => go(key)}><b>{item.name}{draft.meta.locks[key] ? ' · 🔒' : ''}</b><span>{summarizeFateStep(draft, key) || C.notStarted}</span></button>{!!draft.notes[key] && <details><summary>{C.notes}</summary><p>{draft.notes[key]}</p></details>}{advanced && <small>{FATE_FIELDS[key].filter(field => ['single', 'multi'].includes(field.control)).flatMap(field => { const v = value[field.path.split('.')[1]]; return Array.isArray(v) ? v : v ? [v] : []; }).slice(0, 4).join(' · ')}</small>}</div>; })}<small role="status">{savedDraft ? C.draft : C.saving}</small></aside>}
         <main id={character ? 'fate-character-step-content' : undefined} className="nw-main fw-main" ref={main} tabIndex={-1}>
@@ -191,7 +195,7 @@ function FateEditor({ initial, session, sessions = [], onContinueSession, onClos
               <p>{advanced ? C.advancedHelp : C.simpleHelp}</p>
               <FateTypePicker purpose={draft.meta.purpose} onChange={value => edit('meta.purpose', value)} disabled={!!record} />
               <label className="nw-field">{C.titleLabel}<input className="field-input" value={draft.title} onChange={event => edit('title', event.target.value)} /></label>
-              <details open={!FATE_TYPES[draft.meta.purpose]}><summary>{P.otherUses}</summary><label className="nw-field">{C.purpose}<select aria-label={C.purpose} className="field-input" disabled={!!record} value={draft.meta.purpose} onChange={event => edit('meta.purpose', event.target.value)}>{Object.entries(NARRATIVE_FOCUSES).map(([key, value]) => <option key={key} value={key}>{FATE_TYPES[key]?.label || value.label}</option>)}</select></label></details>
+              <details open={!FATE_TYPES[draft.meta.purpose]}><summary>{P.otherUses}</summary><label className="nw-field">{C.purpose}<select aria-label={C.purpose} className="field-input" disabled={!!record} value={draft.meta.purpose} onChange={event => edit('meta.purpose', event.target.value)}>{narrativePurposeOptions(draft.meta.purpose).map(option => <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>)}</select></label></details>
               {textEntry(C.context, draft.context, value => edit('context', value))}
               <p className="nw-help">{character ? P.profileContext : P.contextHelp}</p>
               {communication && <section className="fp-conversation-setup">
@@ -260,7 +264,7 @@ function FateEditor({ initial, session, sessions = [], onContinueSession, onClos
         {!finished && !character && <aside className="fw-live-preview"><small>{draft.meta.mode === 'diagnose' ? C.gaps : C.preview}</small><p>{output || (communication ? P.dialogueEmpty : C.previewEmpty)}</p><FateSelectedIdeas draft={draft} />{communication && <details open><summary>{P.design}</summary><div className="fp-design-notes">{fateDesignNotes(draft)}</div></details>}<details><summary>{C.linked}</summary>{linkedEntities.map(entity => <section key={entity.key}><b>{entity.name}</b><p>{entity.description}</p></section>)}</details></aside>}
         {!finished && character && <aside className="fw-live-preview fc-ideas"><FateCharacterPreview draft={characterDraft} onGo={go} /></aside>}
       </div>
-      {!finished && <footer className="nw-footer"><button type="button" className="btn" onClick={() => stepIndex ? go(FATE_STEPS[stepIndex - 1].key) : close()}>{C.back}</button><span>{savedDraft ? C.draft : C.saving}</span>{draft.lastStep === 'review' ? <><button type="button" className="btn" disabled={!resultReady} onClick={() => save(false)}>{C.saveGame}</button><button type="button" className="btn primary" disabled={!resultReady} onClick={() => save(true)}>{C.saveLibrary}</button></> : <><button type="button" className="btn" onClick={() => go('review')}>{character ? 'Character description' : C.reviewNow}</button><button type="button" className="btn primary" onClick={next}>{character && stepIndex === 0 ? 'Start exploring' : stepIndex === 4 ? character ? 'Character description' : C.review : C.next}</button></>}</footer>}
+      {!finished && <footer className="nw-footer"><button type="button" className="btn" onClick={() => stepIndex ? go(FATE_STEPS[stepIndex - 1].key) : close()}>{C.back}</button><span>{example ? 'Example · temporary' : savedDraft ? C.draft : C.saving}</span>{draft.lastStep === 'review' ? <><button type="button" className="btn" disabled={!resultReady} onClick={() => save(false)}>{C.saveGame}</button><button type="button" className="btn primary" disabled={!resultReady} onClick={() => save(true)}>{C.saveLibrary}</button></> : <><button type="button" className="btn" onClick={() => go('review')}>{character ? 'Character description' : C.reviewNow}</button><button type="button" className="btn primary" onClick={next}>{character && stepIndex === 0 ? 'Start exploring' : stepIndex === 4 ? character ? 'Character description' : C.review : C.next}</button></>}</footer>}
     </div>
   </dialog>, document.body);
 }

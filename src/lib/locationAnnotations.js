@@ -31,8 +31,8 @@ export function removeMapOverlay(location, collection, id) {
   return MAP_OVERLAY_COLLECTIONS.includes(collection) ? { [collection]: mapRows(location, collection).filter(row => row.id !== id) } : {};
 }
 
-// New street-map notes retain geographic anchors as the tile viewport changes.
-// Older overlays without anchors retain their original canvas coordinates.
+// Every street-map overlay can retain a geographic anchor. Explicitly unpinned
+// overlays retain screen coordinates until the designer pins them again.
 const worldPoint = (lat, lon, zoom) => {
   const scale = 256 * 2 ** zoom, rad = Math.max(-85.05112878, Math.min(85.05112878, lat)) * Math.PI / 180;
   return { x: (lon + 180) / 360 * scale, y: (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * scale };
@@ -45,15 +45,33 @@ export function mapPointToGeo(point, osm, size) {
 }
 export function mapGeoToPoint(point, osm, size) {
   const center = worldPoint(osm.lat, osm.lon, osm.zoom), world = worldPoint(point.lat, point.lon, osm.zoom);
-  return { x: ((world.x - center.x) / size.w + 0.5) * STAGE_W, y: ((world.y - center.y) / size.h + 0.5) * STAGE_H };
+  const worldSize = 256 * 2 ** osm.zoom;
+  const dx = world.x - center.x - Math.round((world.x - center.x) / worldSize) * worldSize;
+  return { x: (dx / size.w + 0.5) * STAGE_W, y: ((world.y - center.y) / size.h + 0.5) * STAGE_H };
 }
 export function anchorMapAnnotation(row, osm, size) {
   if (!validMapSize(osm, size)) return row;
-  return { ...row, osmAnchor: { start: mapPointToGeo(row, osm, size), ...(row.w !== undefined && row.h !== undefined ? { end: mapPointToGeo({ x: row.x + row.w, y: row.y + row.h }, osm, size) } : {}) } };
+  if (row.mapPinned === false) return { ...row, osmAnchor: undefined };
+  const arrow = row.x1 !== undefined && row.y1 !== undefined;
+  const start = arrow ? { x: row.x1, y: row.y1 } : row;
+  const end = arrow ? { x: row.x2, y: row.y2 } : row.w !== undefined && row.h !== undefined ? { x: row.x + row.w, y: row.y + row.h } : null;
+  return { ...row, mapPinned: true, osmAnchor: { start: mapPointToGeo(start, osm, size), ...(end ? { end: mapPointToGeo(end, osm, size) } : {}) } };
 }
 export function projectMapAnnotation(row, osm, size) {
-  if (!row.osmAnchor?.start || !validMapSize(osm, size)) return row;
+  if (row.mapPinned === false || !row.osmAnchor?.start || !validMapSize(osm, size)) return row;
   const start = mapGeoToPoint(row.osmAnchor.start, osm, size);
   const end = row.osmAnchor.end && mapGeoToPoint(row.osmAnchor.end, osm, size);
+  if (row.x1 !== undefined) return { ...row, x1: start.x, y1: start.y, x2: end?.x ?? row.x2, y2: end?.y ?? row.y2 };
   return { ...row, ...start, ...(end ? { w: end.x - start.x, h: end.y - start.y } : {}) };
+}
+
+export function anchorMapOverlays(location, osm, size) {
+  if (location.mapKind !== 'osm' || !validMapSize(osm, size)) return location;
+  let next = location;
+  for (const collection of MAP_OVERLAY_COLLECTIONS) {
+    const rows = mapRows(location, collection);
+    if (!rows.some(row => row.mapPinned !== false && !row.osmAnchor?.start)) continue;
+    next = { ...next, [collection]: rows.map(row => row.mapPinned !== false && !row.osmAnchor?.start ? anchorMapAnnotation(row, osm, size) : row) };
+  }
+  return next;
 }

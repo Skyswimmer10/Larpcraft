@@ -7,3 +7,4 @@ dist/
 .codex-vite.*.log
 .larpcraft/
 /tmp/
+/output/imagegen/

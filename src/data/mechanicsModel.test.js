@@ -138,9 +138,9 @@ describe('mechanics model', () => {
     expect(groups.find((group) => group.id === 'boardGame').items.map((item) => item.label)).toEqual(['Game Type', 'Goal', 'BG Mechanics']);
     expect(groups.find((group) => group.id === 'supporting').items.map((item) => item.label)).toContain('Instructions for players');
     expect(groups.find((group) => group.id === 'actionTemplates')).toBeUndefined();
-    for (const type of ['wearable', 'tool', 'status', 'clue', 'key']) expect(groups.find(group => group.id === `items:${type}`)).toBeUndefined();
+    for (const type of ['wearable', 'tool', 'document', 'key']) expect(groups.find(group => group.id === `items:${type}`)).toBeUndefined();
     const goal = mechanicsPayloadToNode('mech:LIB-MPRIM-GOAL', lib, {});
-    expect(goal).toMatchObject({ title: 'Goal', mechKind: 'goal', body: 'Describe what the player is going to achieve.' });
+    expect(goal).toMatchObject({ title: 'Goal', mechKind: 'goal', body: '' });
     expect(groups.find((group) => group.id === 'templates').items.every((item) => !item.kicker.startsWith('ACT-'))).toBe(true);
 
     const inserted = mechanicsPayloadToNode('template:LIB-MSTRUCT-ACT-01', lib, {});

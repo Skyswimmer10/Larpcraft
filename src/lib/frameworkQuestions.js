@@ -1,3 +1,4 @@
+import { MMPI2_ID, MMPI2_INPUTS } from '../data/mmpi2Framework.js';
 import { FOCUS_STARTERS, NARRATIVE_FOCUSES, defaultNarrativeFocus } from '../data/narrativeGuidance.js';
 import { selectedArchetype } from './narrativeMemory.js';
 import { metaProgramQuestions } from '../data/metaProgramWizard.js';
@@ -65,6 +66,7 @@ function archetypeQuestions(framework, answers, focus) {
 
 export function frameworkQuestions(framework, answers = {}, focus = defaultNarrativeFocus(framework, 'framework')) {
   if (!framework) return [];
+  if (framework.id === MMPI2_ID) return MMPI2_INPUTS.map(row => ({ key: row.key, prompt: row.prompt, hint: row.left ? `${row.left} ↔ ${row.right}` : 'Choose an anger style.' }));
   const scope = NARRATIVE_FOCUSES[focus] ? focus : defaultNarrativeFocus(framework, 'framework');
   if (framework.id === 'nlpMetaPrograms') return metaProgramQuestions(framework, answers, scope);
   const subject = SUBJECTS[scope];
@@ -121,9 +123,6 @@ export function frameworkQuestions(framework, answers = {}, focus = defaultNarra
             : scope === 'learning' ? `How can learners approach the experience from either end of “${pair}”, and compare what they notice?`
               : `How might different preferences for “${pair}” change the choices, instructions, or reactions in this situation?`;
     }
-    if (framework.layout === 'profileDomains') prompt = scope === 'character' ? `${phase.short} Show this through a scene or behaviour.`
-      : scope === 'relationship' ? `How might “${phase.name}” in one fictional person affect this relationship? Describe the other side’s response as well.`
-        : `How might “${phase.name}” in one fictional participant affect this situation? Show behaviour and consequences rather than labelling the whole group.`;
     const hint = framework.layout === 'languageSpectrum'
       ? `Reference example: “${phase.example}” → “${phase.question}” → “${phase.clarified}”`
       : [phase.short, phase.children?.join(' · ')].filter(Boolean).join(' ');

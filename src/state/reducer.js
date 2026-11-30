@@ -230,6 +230,13 @@ function reduceState(state, action) {
     // nodes. These writes use the normal disk/IndexedDB persistence pipeline.
     case 'SAVE_FATE_DRAFT':
       return { ...state, fateWizardDrafts: { ...state.fateWizardDrafts, [action.draft.id]: action.draft } };
+    case 'SAVE_FRAMEWORK_WORKSHOP_DRAFT':
+      return { ...state, frameworkWorkshopDrafts: { ...state.frameworkWorkshopDrafts, [action.draft.id]: action.draft } };
+    case 'REMOVE_FRAMEWORK_WORKSHOP_DRAFT': {
+      const drafts = { ...state.frameworkWorkshopDrafts };
+      delete drafts[action.id];
+      return { ...state, frameworkWorkshopDrafts: drafts };
+    }
     case 'SAVE_GROUP_DRAFT':
       return { ...state, groupWizardDrafts: { ...state.groupWizardDrafts, [action.draft.id]: action.draft } };
     case 'REMOVE_GROUP_DRAFT': {
@@ -459,7 +466,7 @@ function reduceState(state, action) {
       let next = writeGraph(state, scope, { ...g, nodes: { ...g.nodes, [node.id]: nextNode }, edges: g.edges.filter(edge => !(edge.from === source.nodeId && edge.to === node.id && edge.label === CHARACTER_INPUT_LABEL)) });
       const sessions = new Set(source.record?.sessionId ? [source.record.sessionId] : []);
       const scopeKey = JSON.stringify({ coll: scope.coll, path: scope.parentPath || (scope.parentId ? [scope.parentId] : []) });
-      for (const coll of ['fateWizardDrafts', 'kolbWizardDrafts', 'valuesWizardDrafts']) if (next[coll]) next = { ...next, [coll]: Object.fromEntries(Object.entries(next[coll]).filter(([, draft]) => !(draft.workspace?.targetId === node.id && draft.workspace?.scopeKey === scopeKey && sessions.has(draft.workspace?.sessionId)))) };
+      for (const coll of ['fateWizardDrafts', 'kolbWizardDrafts', 'valuesWizardDrafts', 'frameworkWorkshopDrafts']) if (next[coll]) next = { ...next, [coll]: Object.fromEntries(Object.entries(next[coll]).filter(([, draft]) => !(draft.workspace?.targetId === node.id && draft.workspace?.scopeKey === scopeKey && sessions.has(draft.workspace?.sessionId)))) };
       if (next.groupWizardDrafts) next = { ...next, groupWizardDrafts: Object.fromEntries(Object.entries(next.groupWizardDrafts).filter(([, draft]) => !(draft.targetId === node.id && sessions.has(draft.sessionId) && JSON.stringify({ coll: draft.scope?.coll || 'nodes', path: draft.scope?.parentPath || (draft.scope?.parentId ? [draft.scope.parentId] : []) }) === scopeKey))) };
       return next;
     }

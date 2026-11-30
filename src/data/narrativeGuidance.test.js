@@ -21,21 +21,21 @@ describe('framework and concept use guidance', () => {
     }
     const misplaced = deployedLibrary.concepts['LIB-CPT-N043'];
     expect(misplaced.category).toBe('characterConcept');
-    expect(defaultNarrativeFocus(misplaced, 'concept')).toBe('communication');
+    expect(defaultNarrativeFocus(misplaced, 'concept')).toBe('scene');
   });
   it('recommends the subject of the reference instead of always recommending a character', () => {
-    expect(defaultNarrativeFocus(FRAMEWORK_TYPES.fate, 'framework')).toBe('communication');
-    expect(defaultNarrativeFocus(FRAMEWORK_TYPES.kolbLearningCycle, 'framework')).toBe('learning');
+    expect(defaultNarrativeFocus(FRAMEWORK_TYPES.fate, 'framework')).toBe('scene');
+    expect(defaultNarrativeFocus(FRAMEWORK_TYPES.kolbLearningCycle, 'framework')).toBe('scene');
     expect(defaultNarrativeFocus(FRAMEWORK_TYPES.humanValues, 'framework')).toBe('values');
     expect(defaultNarrativeFocus(FRAMEWORK_TYPES.homeVoyageReturn, 'framework')).toBe('story');
-    expect(defaultNarrativeFocus(FRAMEWORK_TYPES.nlpMetaModel, 'framework')).toBe('communication');
+    expect(defaultNarrativeFocus(FRAMEWORK_TYPES.nlpMetaModel, 'framework')).toBe('scene');
     expect(defaultNarrativeFocus(FRAMEWORK_TYPES.mmpi2CharacterProfile, 'framework')).toBe('character');
     expect(narrativeFit(FRAMEWORK_GUIDANCE.fate, 'character')).toBe('useful');
     expect(narrativeFit(FRAMEWORK_GUIDANCE.mmpi2CharacterProfile, 'style')).toBe('other');
   });
   it('recognises saved plans and future concepts without relying on the original IDs', () => {
     expect(defaultNarrativeFocus({ id: 'new', narrativeWizard: { focus: 'relationship' } }, 'concept')).toBe('relationship');
-    expect(narrativeGuidance({ id: 'new', category: 'styleConcept' }, 'concept').best).toContain('style');
+    expect(narrativeGuidance({ id: 'new', category: 'styleConcept' }, 'concept').best).toContain('story');
     expect(defaultNarrativeFocus(FRAMEWORK_TYPES.fate, 'framework', { kind: 'event' })).toBe('scene');
   });
 });

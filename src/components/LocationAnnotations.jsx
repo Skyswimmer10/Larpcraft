@@ -5,17 +5,19 @@ import './LocationAnnotations.css';
 
 const position = row => ({ left: `${row.x / STAGE_W * 100}%`, top: `${row.y / STAGE_H * 100}%` });
 
-export function LocationAnnotationLayer({ location, audience, selected, interactive, onDrag, onSelect }) {
+export function LocationAnnotationLayer({ location, audience, selected, selection = [], interactive, onDrag, onSelect }) {
   const pointer = interactive ? 'auto' : 'none';
+  const isSelected = (collection, id) => selection.some(ref => ref.collection === collection && ref.id === id) || (selected?.collection === collection && selected.id === id);
   const keyDown = (event, collection, row) => {
+    if (event.key === ' ' && isSelected(collection, row.id)) return;
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect({ collection, id: row.id }); }
   };
   return <>
-    <div className="map-zone-layer" aria-label="Map zones">{mapRows(location, 'mapZones').filter(row => mapAudienceVisible(row, audience)).map(row => <div key={row.id} className={`map-zone${selected?.collection === 'mapZones' && selected.id === row.id ? ' selected' : ''}`} style={{ ...position(row), width: `${row.w / STAGE_W * 100}%`, height: `${row.h / STAGE_H * 100}%`, '--zone-color': mapColor(row.color), backgroundColor: `${mapColor(row.color)}26`, pointerEvents: pointer }} data-map-overlay="zone" role={interactive ? 'button' : undefined} tabIndex={interactive ? 0 : undefined} aria-label={`Zone: ${row.name || 'Unnamed zone'}`} onKeyDown={event => keyDown(event, 'mapZones', row)} onPointerDown={event => onDrag(event, 'mapZones', row)}>
+    <div className="map-zone-layer" aria-label="Map zones">{mapRows(location, 'mapZones').filter(row => mapAudienceVisible(row, audience)).map(row => <div key={row.id} className={`map-zone${isSelected('mapZones', row.id) ? ' selected' : ''}`} style={{ ...position(row), width: `${row.w / STAGE_W * 100}%`, height: `${row.h / STAGE_H * 100}%`, '--zone-color': mapColor(row.color), backgroundColor: `${mapColor(row.color)}26`, pointerEvents: pointer }} data-map-overlay="zone" role={interactive ? 'button' : undefined} tabIndex={interactive ? 0 : undefined} aria-label={`Zone: ${row.name || 'Unnamed zone'}`} onKeyDown={event => keyDown(event, 'mapZones', row)} onPointerDown={event => onDrag(event, 'mapZones', row)}>
       <span className="map-zone-name">{row.name || 'Unnamed zone'}</span>
-      {interactive && selected?.collection === 'mapZones' && selected.id === row.id && <span className="map-zone-resize" aria-hidden="true" title="Drag to resize; size can also be edited in Map notes" onPointerDown={event => onDrag(event, 'mapZones', row, true)}>↘</span>}
+      {interactive && isSelected('mapZones', row.id) && <span className="map-zone-resize" aria-hidden="true" title="Drag to resize; size can also be edited in Map notes" onPointerDown={event => onDrag(event, 'mapZones', row, true)}>↘</span>}
     </div>)}</div>
-    <div className="map-label-layer" aria-label="Map labels">{mapRows(location, 'mapLabels').filter(row => mapAudienceVisible(row, audience)).map(row => <div key={row.id} className={`map-text-label${selected?.collection === 'mapLabels' && selected.id === row.id ? ' selected' : ''}`} style={{ ...position(row), borderColor: mapColor(row.color), pointerEvents: pointer }} data-map-overlay="label" role={interactive ? 'button' : undefined} tabIndex={interactive ? 0 : undefined} aria-label={`Label: ${row.text || 'Empty label'}`} onKeyDown={event => keyDown(event, 'mapLabels', row)} onPointerDown={event => onDrag(event, 'mapLabels', row)}>{row.text || 'Empty label'}</div>)}</div>
+    <div className="map-label-layer" aria-label="Map labels">{mapRows(location, 'mapLabels').filter(row => mapAudienceVisible(row, audience)).map(row => <div key={row.id} className={`map-text-label${isSelected('mapLabels', row.id) ? ' selected' : ''}`} style={{ ...position(row), borderColor: mapColor(row.color), pointerEvents: pointer }} data-map-overlay="label" role={interactive ? 'button' : undefined} tabIndex={interactive ? 0 : undefined} aria-label={`Label: ${row.text || 'Empty label'}`} onKeyDown={event => keyDown(event, 'mapLabels', row)} onPointerDown={event => onDrag(event, 'mapLabels', row)}>{row.text || 'Empty label'}</div>)}</div>
   </>;
 }
 
